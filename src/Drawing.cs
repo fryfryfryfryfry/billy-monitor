@@ -10,7 +10,7 @@ namespace Billy {
         internal static Color C(int c){return Color.FromArgb(255,(c>>16)&255,(c>>8)&255,c&255);}
         static Color A(Color c,int alpha){return Color.FromArgb(alpha,c);}
         Color bg=C(0x04101a), panel=C(0x0f1928), white=C(0xf2f7ff), dim=C(0x9eb1c8), soft=C(0x8197b0), line=C(0x26364b),
-            blue=C(0x64e5ed), purple=C(0xb69aff), mint=C(0x59e5bd), amber=C(0xffc47b), sky=C(0x71a3ff), coral=C(0xff888d);
+            blue=C(0x61d2ff), purple=C(0xb69aff), mint=C(0x59e5bd), amber=C(0xffc47b), sky=C(0x71a3ff), coral=C(0xff888d);
         Color bar,edge,fill,track,active,roll;
         internal bool light, highContrast;
         internal void Palette(bool systemLight,bool contrast) {
@@ -26,9 +26,9 @@ namespace Billy {
                 blue=C(0x005785);purple=C(0x6431aa);mint=C(0x00644b);amber=C(0x884500);sky=C(0x1d50b4);coral=C(0x9f2737);
                 track=C(0xd3deec);active=C(0xdaedfa);roll=C(0xe4ebf3);
             } else {
-                bg=C(0x070d17);panel=C(0x0d1c29);bar=C(0x07131f);fill=C(0x091622);
+                bg=C(0x070d17);panel=C(0x0f1928);bar=C(0x07131f);fill=C(0x091622);
                 white=C(0xf2f7ff);dim=C(0xb0c0d4);soft=C(0x99adc5);line=C(0x28394d);edge=C(0x314256);
-                blue=C(0x64e5ed);purple=C(0xb69aff);mint=C(0x59e5bd);amber=C(0xffc47b);sky=C(0x80b2ff);coral=C(0xff959a);
+                blue=C(0x61d2ff);purple=C(0xb69aff);mint=C(0x59e5bd);amber=C(0xffc47b);sky=C(0x80b2ff);coral=C(0xff959a);
                 track=C(0x2a3a4e);active=C(0x19394d);roll=C(0x203046);
             }
         }

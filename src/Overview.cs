@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Drawing.Imaging;
 using System.Linq;
 
 namespace Billy {
@@ -171,38 +172,28 @@ namespace Billy {
         }
         bool day;
         void Landscape(float y,float h){
-            float x=margin,w=W-2*margin;
-            using(var path=Round(x,y,w,h,20)){
-                var save=g.Save();g.SetClip(path);
-                using(var brush=new SolidBrush(panel))g.FillPath(brush,path);
-                if(!highContrast){
-                    if(landscape==null||day!=light){
-                        if(landscape!=null)landscape.Dispose();
-                        day=light;
-                        using(var file=typeof(Dashboard).Assembly.GetManifestResourceStream(day?"sunlake":"moonlake"))
-                        using(var source=Image.FromStream(file))landscape=new Bitmap(source);
-                    }
-                    float height=Math.Max(h,Math.Min(w/3,h*1.34f)),wide=w;
-                    g.InterpolationMode=InterpolationMode.Bilinear;
-                    g.DrawImage(landscape,new RectangleF((W-wide)/2,y-height*.092f,wide,height));
-                    using(var sides=new LinearGradientBrush(new PointF(x,y),new PointF(x+w,y),panel,panel)){
-                        var shade=light?C(0xf2f9fc):C(0x04101d);
-                        int a=light?104:190,b=light?80:174;
-                        sides.InterpolationColors=new ColorBlend(6){
-                            Colors=new[]{A(shade,a),A(shade,b),A(shade,8),A(shade,8),A(shade,b),A(shade,a)},
-                            Positions=new[]{0f,.402f,.47f,.53f,.598f,1f}};
-                        g.FillPath(sides,path);
-                    }
-                    using(var bottom=new LinearGradientBrush(new PointF(x,y),new PointF(x,y+h),panel,panel)){
-                        bottom.InterpolationColors=new ColorBlend(4){
-                            Colors=new[]{A(panel,0),A(panel,0),A(panel,221),panel},
-                            Positions=new[]{0f,.405f,.646f,1f}};
-                        g.FillPath(bottom,path);
-                    }
-                    if(!prefs.ShowGpu)Box(x,y,w,h,0,A(panel,180));
+            float w=prefs.ShowGpu?(W-2*margin-gap)/2:W-2*margin;
+            if(!highContrast && (landscape==null||day!=light)){
+                if(landscape!=null)landscape.Dispose();
+                day=light;
+                using(var file=typeof(Dashboard).Assembly.GetManifestResourceStream(day?"sunlake":"moonlake"))
+                using(var source=Image.FromStream(file))landscape=new Bitmap(source);
+            }
+            for(int i=0;i<(prefs.ShowGpu?2:1);i++){
+                float x=margin+i*(w+gap);
+                Card(x,y,w,h,i==0?blue:purple);
+                if(highContrast)continue;
+                // Keep just the outer foothills. Leave the middle of the painting out of the charts.
+                using(var path=Round(x+1,y+1,w-2,h-2,17))
+                using(var tone=new ImageAttributes()){
+                    var state=g.Save();
+                    g.SetClip(path);
+                    tone.SetColorMatrix(new ColorMatrix { Matrix33=light ? .09f : .12f });
+                    float crop=landscape.Width*.392f;
+                    var target=new[]{new PointF(x,y),new PointF(x+w,y),new PointF(x,y+h)};
+                    g.DrawImage(landscape,target,new RectangleF(i==0?0:landscape.Width-crop,0,crop,landscape.Height),GraphicsUnit.Pixel,tone);
+                    g.Restore(state);
                 }
-                g.Restore(save);
-                using(var pen=new Pen(edge,1))g.DrawPath(pen,path);
             }
         }
         void Overview(){
@@ -228,8 +219,7 @@ namespace Billy {
             float l=x+24,r=x+w-24;
             Color c=gpu?purple:blue;
             float mid=y+h-154;
-            float inset=prefs.ShowGpu?Math.Min(w*.187f,214):0;
-            float left=gpu?l+inset:l,right=gpu?r:r-inset;
+            float left=l,right=r;
             Icon(gpu?"gpu":"cpu",left+12,y+33,23,c);
             Text(gpu?"GPU":"CPU",left+33,y+32,20,white,1);
             Text(gpu?a.Name:processor,left+94,y+33,16.5f,white,0,0,right-left-200);

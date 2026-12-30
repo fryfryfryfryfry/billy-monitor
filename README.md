@@ -4,14 +4,14 @@ A free Windows resource monitor from 200 IQ, LLC. Open one app to see CPU, graph
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/light.png">
-  <img alt="Billy Monitor with CPU and GPU charts beside a moonlit willow, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
+  <img alt="Billy Monitor with separate CPU and GPU charts, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
 </picture>
 
 *Example readings with synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
 
 ## Get started
 
-Use Windows x64 with .NET Framework 4.8. Extract the portable package to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. This release candidate is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
+Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. This release candidate is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
 
 No account, network service, installer, scheduled task or additional monitoring driver is required. The app reads local counters. CPU temperature and some GPU details depend on software you already have. A missing value is shown as a dash.
 
