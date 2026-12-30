@@ -18,11 +18,8 @@ namespace Billy {
             if(closing||String.IsNullOrEmpty(key))return;
             ui.editing=key=="search";
             bool persist=false;
-            if(key=="close"){Close();return;}
-            else if(key=="min")WindowState=FormWindowState.Minimized;
-            else if(key=="max")Zoom();
-            else if(key=="compact")Compact(!ui.compact);
-            else if(key=="pin"){TopMost=prefs.Pinned=ui.pinned=!ui.pinned;persist=true;}
+            if(key=="compact")Compact(!ui.compact);
+            else if(key=="pin"){SetPinned(!ui.pinned);persist=true;}
             else if(key=="pause")Pause();
             else if(key=="period"){prefs.History=prefs.History==60?300:prefs.History==300?900:60;ui.selected=Math.Min(ui.span,ui.selected);persist=true;}
             else if(key=="expand")Go(1);
@@ -46,7 +43,7 @@ namespace Billy {
             else if(key.StartsWith("sort"))ui.SortBy(key[4]-'0');
             else if(key=="defaults"){
                 bool cleared=prefs.Reset();
-                ui.prefs=new Preferences();ui.pinned=TopMost=false;ui.query="";ui.offset=0;
+                ui.prefs=new Preferences();SetPinned(false);ui.query="";ui.offset=0;
                 ui.saveFailed=!cleared;ResetSource();RefreshPalette();
             }
             else if(key!="search"){
@@ -135,7 +132,7 @@ namespace Billy {
                 return base.ProcessCmdKey(ref msg,key);
             }
             if(key==Keys.Enter&&ui.buttons.ContainsKey(ui.focus)){Trigger(ui.focus);return true;}
-            if(key==Keys.Space){Trigger("pause");return true;}
+            if(key==Keys.Space){Trigger(ui.focus=="pin"?"pin":"pause");return true;}
             if(key==Keys.H){Trigger("period");return true;}
             if(key==Keys.P){Trigger("pin");return true;}
             if(key==Keys.M){Trigger("compact");return true;}
@@ -164,7 +161,8 @@ namespace Billy {
             if(summary)contents=ui.Summary();
             else using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("LICENSE"))){
                 contents="1 to 4     Overview, CPU cores, Processes, Timeline\r\n"+
-                "Space     Pause or resume sampling\r\nM     Compact window       P     Keep on top\r\n"+
+                "Space     Pause or resume sampling\r\nM     Compact window       P     Always on top\r\n"+
+                "Drag the title, Billy logo or empty header to move the window. Double click to maximize or restore. Alt+Space opens the window menu. Narrow windows switch to a compact layout.\r\n"+
                 "H     History length       T     Theme       V     Mask names\r\n"+
                 "Ctrl+,     Settings       Ctrl+F     Find process       Esc     Back\r\n"+
                 "F2     Text snapshot       Tab and Enter     Select and activate\r\n"+
@@ -178,12 +176,12 @@ namespace Billy {
             using(var font=new Font("Segoe UI",12))
             using(var box=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,BorderStyle=BorderStyle.None,ScrollBars=ScrollBars.Vertical,Font=font,Text=contents,AccessibleName=name}){
                 dialog.Padding=new Padding(20);dialog.Controls.Add(box);
-                Action update=delegate{dialog.BackColor=box.BackColor=ui.Background;box.ForeColor=ui.Foreground;};
+                Action update=delegate{dialog.BackColor=box.BackColor=ui.Background;box.ForeColor=ui.Foreground;if(dialog.IsHandleCreated)ApplyCaptionTheme(dialog);};
                 update();
                 EventHandler sync=delegate{if(dialog.BackColor!=ui.Background)update();};
                 timer.Tick+=sync;
                 dialog.KeyDown+=delegate(object o,KeyEventArgs e){if(e.KeyCode==Keys.Escape)dialog.Close();};
-                dialog.Shown+=delegate{box.Select(0,0);box.Focus();};
+                dialog.Shown+=delegate{update();box.Select(0,0);box.Focus();};
                 try{dialog.ShowDialog(this);}finally{timer.Tick-=sync;}
             }
         }
@@ -206,10 +204,11 @@ namespace Billy {
             public Item(MonitorForm owner,string id){host=owner;key=id;}
             public override AccessibleObject Parent{get{return host.AccessibilityObject;}}
             public override string Name{get{string text;return view.labels.TryGetValue(key,out text)?text:key;}}
-            public override AccessibleRole Role{get{return key=="search"?AccessibleRole.Text:AccessibleRole.PushButton;}}
-            public override AccessibleStates State{get{return AccessibleStates.Focusable|(view.focus==key?AccessibleStates.Focused:0)|(Name.EndsWith(", selected")?AccessibleStates.Selected:0);}}
+            public override AccessibleRole Role{get{return key=="search"?AccessibleRole.Text:key=="pin"?AccessibleRole.CheckButton:AccessibleRole.PushButton;}}
+            public override string KeyboardShortcut{get{return key=="pin"?"P":base.KeyboardShortcut;}}
+            public override AccessibleStates State{get{return AccessibleStates.Focusable|(view.focus==key?AccessibleStates.Focused:0)|(Name.EndsWith(", selected")?AccessibleStates.Selected:0)|(key=="pin"&&view.pinned?AccessibleStates.Checked:0);}}
             public override string Value{get{return key=="search"&&!view.prefs.HideNames?view.query:null;}}
-            public override string DefaultAction{get{return "Activate";}}
+            public override string DefaultAction{get{return key=="pin"?(view.pinned?"Unpin":"Pin"):"Activate";}}
             public override void DoDefaultAction(){if(view.buttons.ContainsKey(key))host.Trigger(key);}
             public override Rectangle Bounds{get{
                 RectangleF b;if(!view.buttons.TryGetValue(key,out b))return Rectangle.Empty;

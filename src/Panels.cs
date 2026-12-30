@@ -14,11 +14,8 @@ namespace Billy {
                 case "pause":return paused?"Resume live readings (Space)":"Pause live readings (Space)";
                 case "compact":return compact?"Return to dashboard (M)":"Compact view (M)";
                 case "settings":return "Settings and appearance (Ctrl+,)";
-                case "pin":return pinned?"Stop keeping on top (P)":"Keep on top (P)";
-                case "period":return "Chart history, "+(prefs.History/60)+" minutes (H)";
-                case "min":return "Minimize";
-                case "max":return zoom?"Restore":"Maximize";
-                case "close":return "Exit Billy Monitor";
+                case "pin":return pinned?"Unpin Billy from the top (P)":"Keep Billy on top (P)";
+                case "period":return "Chart history, "+(prefs.History==60?"1 minute":(prefs.History/60)+" minutes")+" (H)";
                 case "expand":return "Explore logical processors";
                 case "all":return "View all processes";
                 case "bycpu":return "Processes by CPU";
@@ -135,12 +132,12 @@ namespace Billy {
             Text(At(0),x+w,H-99,16,dim,0,2);
         }
         void Compact(){
-            g.DrawImage(orb,10,8,41,41);
-            Text("Billy",56,27,24,white,1);
-            Text(State,119,28,15,State=="Live"?mint:amber,1);
-            Control("pause",W-244,28,paused);Control("pin",W-201,28,pinned);
-            Control("compact",W-158,28,true);Control("settings",W-115,28);
-            Control("min",W-72,28);Control("close",W-29,28);
+            g.DrawImage(orb,8,8,40,40);
+            Text("Billy",51,27,22,white,1);
+            Text(State,106,28,15,State=="Live"?mint:amber,1);
+            float pinWidth=W>=443?119:38;
+            Control("pause",W-122-pinWidth,28,paused);Pin(W-97-pinWidth,28,pinWidth);
+            Control("compact",W-72,28,true);Control("settings",W-28,28);
             Line(0,56,W,56,line);
             Series[] a={data.cpu,data.gpu,data.memory,data.disk,data.down};
             string[] names={"CPU","GPU","RAM","Disk","Down"};
@@ -155,7 +152,8 @@ namespace Billy {
                 Dot(21,y+rh/2,4,c);
                 Text(names[i],35,y+rh/2,16,dim,1);
                 Text(i<4?Pct(v):Transfer(v),88,y+rh/2,18,i<3&&v>=prefs.Threshold?amber:white,1);
-                Plot(a[i],219,y+10,W-245,rh-20,span+1,i<4?100:Math.Max(1,a[i].Max(span+1)),c,1.8f);
+                float start=W<420?189:219;
+                Plot(a[i],start,y+10,W-start-26,rh-20,span+1,i<4?100:Math.Max(1,a[i].Max(span+1)),c,1.8f);
                 Bind("mini"+i,10,y,W-20,rh,i==4?"Download speed and timeline":names[i]+" details");
             }
         }

@@ -10,3 +10,7 @@
 preferences.ini
 Thumbs.db
 Desktop.ini
+.DS_Store
+*.dSYM/
+*.app/
+*.o

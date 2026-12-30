@@ -1,19 +1,33 @@
 # Billy Monitor
 
-A free Windows resource monitor from 200 IQ, LLC. Open one app to see CPU, graphics, memory, storage, network traffic and what is running. When a spike goes by, you can still find the process that was busiest at that moment.
+Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
+
+**2.0.0 RC 2** includes native apps for Windows x64 and Mac computers with Apple silicon. Both use local system counters. The two systems measure resources differently.
+
+| Platform | Build from the repository root | Requirements |
+| --- | --- | --- |
+| Windows | `.\build.ps1 -Test` | Windows x64, .NET Framework 4.8 and PowerShell |
+| [macOS](macOS/README.md) | `bash macOS/build.sh --test` | Apple silicon, macOS 14 or later and the Apple development tools |
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/light.png">
   <img alt="Billy Monitor with separate CPU and GPU charts, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
 </picture>
 
-*Example readings with synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
+*Windows dashboard with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
 
-## Get started
+## Get started on Windows
 
 Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. This release candidate is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
 
 No account, network service, installer, scheduled task or additional monitoring driver is required. The app reads local counters. CPU temperature and some GPU details depend on software you already have. A missing value is shown as a dash.
+
+## Move, snap or pin the window
+
+* Drag the Windows title bar, the Billy logo or a blank part of the header. Double click the title bar to maximize or restore. Drag a border to resize.
+* On Windows 11, hover over the maximize button or use `Win+Z` for [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) when enabled. Narrow windows show a compact view. Widen the window to see the full dashboard again.
+* Select **Pin on top** or press `P`. The button reads **Pinned** while the window stays above ordinary windows. Repeat to unpin. The same command is in the `Alt+Space` menu. Pinning to the Windows taskbar is a separate command in the taskbar's context menu.
+* On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Monitor menu. See [Mac controls and measurements](macOS/README.md).
 
 ## Catch a spike
 
@@ -40,15 +54,15 @@ Open the sliders in the top right or press `Ctrl+,`. Choose System, Light or Dar
 | `Tab`, `Shift+Tab` and `Enter` | Move between controls and activate the selected control |
 | `Esc` | Leave search, close a dialog or return to the overview |
 
-Smooth motion reveals the latest measured line segment over one sampling interval. The large numbers update as soon as the sample arrives. Hover or pause for exact readings. Settings offers stepped motion. Windows animation preferences also apply. Very large windows use stepped updates to limit drawing memory.
+Each curve passes through the measured points, rounds off at peaks and valleys and stops at missing readings. Smooth motion reveals the latest segment over one sampling interval. The large numbers update as soon as the sample arrives. Hover over a main chart or pause to inspect a reading. Choose Steps for immediate updates. Windows animation preferences also apply. Very large windows use stepped updates to limit drawing memory.
 
-## Privacy and removal
+## Windows privacy and removal
 
 History stays in memory. Billy saves display choices in `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Masking affects what you see. It does not prevent the local process reader from obtaining names. Hardware models and measurements remain visible. Close text snapshots before sharing.
 
 To remove Billy, close it, delete the portable folder, and delete the preferences file if you want to clear your choices. There is no automatic startup or updater.
 
-## Build and test
+## Build and test on Windows
 
 Use Windows PowerShell or PowerShell 7 from a trusted checkout. The build uses the Windows .NET Framework compiler, generates the icon, and embeds the two paintings and license. It does not download packages.
 
@@ -57,7 +71,7 @@ Use Windows PowerShell or PowerShell 7 from a trusted checkout. The build uses t
 .\bin\BillyMonitor.exe
 ```
 
-Run `.\benchmark.ps1` for a separate offscreen motion test. It prints JSON with timing percentiles and sample boundary checks. Read [how the measurements work](docs/measurements.md), [research and design decisions](docs/research.md), [security notes](SECURITY.md) and [how to contribute](CONTRIBUTING.md).
+Run `.\benchmark.ps1` for a separate offscreen motion test. It prints JSON with timing percentiles and sample boundary checks. Read [how Windows measurements work](docs/measurements.md), [research and design decisions](docs/research.md), [security notes](SECURITY.md), [release checks](docs/release.md) and [how to contribute](CONTRIBUTING.md).
 
 ## License
 

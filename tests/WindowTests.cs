@@ -1,0 +1,60 @@
+using System;
+using System.Drawing;
+using System.Linq;
+using Billy;
+
+// Offscreen geometry and hit testing. These checks never open a window or load preferences.
+internal static class WindowTests {
+    static int checks;
+    static void Check(bool ok,string message){
+        if(!ok)throw new InvalidOperationException(message);
+        checks++;
+    }
+    static void Surface(int width,int height,bool compact,bool pinned,int theme){
+        using(var d=new Dashboard())
+        using(var image=new Bitmap(width,height))
+        using(var g=Graphics.FromImage(image)){
+            d.compact=compact;d.pinned=pinned;
+            d.Palette(theme==1,theme==2);
+            d.Render(g,width,height);
+            Check(d.HeaderDrag(new Point((int)(30*d.scale),(int)(28*d.scale))),"Logo drag");
+            Check(d.HeaderDrag(new Point((int)(82*d.scale),(int)(27*d.scale))),"Name drag");
+            Check(d.HeaderDrag(new Point((int)(169*d.scale),(int)(28*d.scale))),"Empty space drag");
+            Check(!d.HeaderDrag(new Point(-5,7))&&!d.HeaderDrag(new Point(2,-1))&&
+                !d.HeaderDrag(new Point(width+1,7))&&!d.HeaderDrag(new Point(1,height-1)),"Header limits");
+            Check(!d.keys.Intersect(new[]{"min","max","close"}).Any(),"Caption buttons belong to Windows");
+            Check(d.buttons.ContainsKey("pin")&&d.labels["pin"].Contains("(P)")&&
+                d.labels["pin"].StartsWith(pinned?"Unpin":"Keep"),"Pin state and shortcut");
+            foreach(string key in d.keys){
+                var r=d.buttons[key];
+                if(r.Top>=76)continue;
+                Check(r.Left>=0&&r.Right*d.scale<=width+1&&r.Top>=0&&r.Bottom*d.scale<=height+1,"Header bounds "+key);
+                var center=new Point((int)((r.X+r.Width/2)*d.scale),(int)((r.Y+r.Height/2)*d.scale));
+                Check(d.Hit(center.X,center.Y)==key&&!d.HeaderDrag(center),"Header click "+key);
+            }
+        }
+    }
+    [STAThread]
+    public static int Main(){
+        Check(MonitorForm.SmallestWindow.Width<=330,"Narrow Snap zones");
+        Check(MonitorForm.UseCompact(new Size(500,1000),false),"Narrow layout");
+        Check(MonitorForm.UseCompact(new Size(1800,470),false),"Short layout");
+        Check(!MonitorForm.UseCompact(new Size(952,940),false),"Half width desktop");
+        Check(MonitorForm.UseCompact(new Size(1550,980),true),"Explicit compact view");
+        var left=new Rectangle(-1920,-400,1920,1040);
+        var narrow=new Rectangle(-1910,-399,330,900);
+        Check(MonitorForm.Within(narrow,left,MonitorForm.SmallestWindow)==narrow,"Preserve a snapped location");
+        Check(left.Contains(MonitorForm.Within(new Rectangle(0,300,3400,2400),left,MonitorForm.SmallestWindow)),
+            "Avoid the taskbar on a secondary display");
+        Check(MonitorForm.ScreenPoint(new IntPtr((-173<<16)|(-1526&65535)))==new Point(-1526,-173),
+            "Signed coordinates on secondary displays");
+        foreach(int theme in new[]{0,1,2})foreach(bool pin in new[]{false,true}){
+            Surface(314,240,true,pin,theme);
+            Surface(494,324,true,pin,theme);
+            Surface(900,620,false,pin,theme);
+            Surface(1580,1150,false,pin,theme);
+        }
+        Console.WriteLine("Window checks passed: {0}",checks);
+        return 0;
+    }
+}

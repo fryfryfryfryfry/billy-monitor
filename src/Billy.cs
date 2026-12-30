@@ -14,7 +14,8 @@ using System.IO;
 [assembly: AssemblyDescription("Local resource monitor for Windows")]
 [assembly: AssemblyCompany("200 IQ, LLC")]
 [assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-rc.1")]
+[assembly: AssemblyFileVersion("2.0.0.2")]
+[assembly: AssemblyInformationalVersion("2.0.0-rc.2")]
 
 namespace Billy {
     internal sealed partial class MonitorForm:Form {
@@ -47,24 +48,10 @@ namespace Billy {
             ui.Palette(SystemLight(),SystemInformation.HighContrast);
             ui.allowMotion=AnimationsEnabled();
             BackColor=ui.Background;
+            if(IsHandleCreated)ApplyCaptionTheme(this);
             Redraw();
         }
         void Redraw(){ui.dirty=true;Invalidate();}
-        internal static Rectangle Fit(Rectangle target,Rectangle area,bool small){
-            int w=Math.Min(area.Width,Math.Max(small?392:960,target.Width));
-            int h=Math.Min(area.Height,Math.Max(small?260:690,target.Height));
-            return new Rectangle(Math.Max(area.Left,Math.Min(area.Right-w,target.Left)),Math.Max(area.Top,Math.Min(area.Bottom-h,target.Top)),w,h);
-        }
-        void Place(Rectangle target){
-            bool small=ui.compact;
-            Rectangle area=target.IsEmpty?Screen.PrimaryScreen.WorkingArea:Screen.FromRectangle(target).WorkingArea;
-            if(target.IsEmpty){
-                int w=small?490:Math.Min(1580,area.Width*9/10),h=small?324:Math.Min(1150,area.Height*9/10);
-                target=new Rectangle(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h);
-            }
-            MinimumSize=new Size(Math.Min(area.Width,small?392:960),Math.Min(area.Height,small?260:690));
-            MaximizedBounds=area;Bounds=Fit(target,area,small);
-        }
         internal MonitorForm(){
             ui.prefs=Preferences.Load();
             ui.compact=prefs.Compact;ui.pinned=prefs.Pinned;
@@ -72,13 +59,16 @@ namespace Billy {
             Text="Billy Monitor"; AccessibleName=Text;
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode=AutoScaleMode.None;KeyPreview=true;
-            FormBorderStyle=FormBorderStyle.None;
+            // Leave the frame, caption buttons, system menu and Snap to Windows.
+            FormBorderStyle=FormBorderStyle.Sizable;
+            ControlBox=MinimizeBox=MaximizeBox=ShowInTaskbar=true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.ResizeRedraw,true);
             StartPosition=FormStartPosition.Manual;
             RefreshPalette();Place(prefs.Remember?prefs.Bounds:Rectangle.Empty);
             TopMost=ui.pinned;
             timer.Tick+=Tick;
             initialized=true;
+            UpdateLayoutMode();
         }
         void Tick(object sender,EventArgs e){
             if(ticks.ElapsedMilliseconds>=nextCheck){
@@ -138,24 +128,10 @@ namespace Billy {
             else if(!prefs.Remember)prefs.Bounds=Rectangle.Empty;
             ui.saveFailed=!prefs.Save();
         }
-        void Compact(bool small){
-            if(ui.compact==small)return;
-            if(WindowState!=FormWindowState.Normal)WindowState=FormWindowState.Normal;
-            if(small)expanded=Bounds;
-            prefs.Compact=ui.compact=small;
-            ui.hover=ui.focus="";ui.inspect=-1;ui.editing=false;
-            Place(small?new Rectangle(Left,Top,490,324):expanded);
-            Save();Redraw();
-        }
         void Go(int page){
             if(ui.compact)Compact(false);
             if(page==4&&ui.page!=4)previous=ui.page;
             ui.GoTo(page);Redraw();
-        }
-        void Zoom(){
-            if(WindowState==FormWindowState.Maximized)WindowState=FormWindowState.Normal;
-            else{MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=FormWindowState.Maximized;}
-            Redraw();
         }
         protected override void OnFormClosed(FormClosedEventArgs e){
             closing=true;wake.Set();timer.Stop();timer.Dispose();
@@ -169,24 +145,7 @@ namespace Billy {
         protected override void OnPaintBackground(PaintEventArgs e){}
         protected override void OnResize(EventArgs e){
             base.OnResize(e);
-            if(ui!=null){ui.zoom=WindowState==FormWindowState.Maximized;ui.dirty=true;}
-        }
-        protected override void WndProc(ref Message m){
-            if(initialized && !closing){
-                if(m.Msg==0x1a||m.Msg==0x31a)RefreshPalette();
-                if(m.Msg==0x7e&&WindowState==FormWindowState.Normal)Place(Bounds);
-                if(m.Msg==0x84&&ui.scale>0){
-                    int packed=unchecked((int)(long)m.LParam);
-                    Point p=PointToClient(new Point((short)(packed&65535),(short)(packed>>16)));
-                    bool left=p.X<6,right=p.X>=ClientSize.Width-6,top=p.Y<6,bottom=p.Y>=ClientSize.Height-6;
-                    if(WindowState==FormWindowState.Normal&&(left||right||top||bottom)){
-                        m.Result=(IntPtr)(top?(left?13:right?14:12):bottom?(left?16:right?17:15):left?10:11);return;
-                    }
-                    if(p.Y<(ui.compact?56:76)*ui.scale&&ui.Hit(p.X,p.Y)==""&&p.Y>=0){m.Result=(IntPtr)2;return;}
-                }
-                if(m.Msg==0xa3&&(int)m.WParam==2){Zoom();return;}
-            }
-            base.WndProc(ref m);
+            if(initialized&&!closing)UpdateLayoutMode();
         }
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll")]

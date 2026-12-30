@@ -2,7 +2,11 @@
 
 Use this app in a normal desktop session. It asks for the caller's existing privileges. Do not run it with administrator rights. Use a local directory you control. Verify downloads against a digest from a trusted channel. A checksum beside a file can help spot corruption but does not authenticate a publisher.
 
-## What the executable reads
+## Mac data
+
+The [Mac implementation](macOS/README.md) uses local system statistics and process data. Its development build uses an ad hoc signature. It has no Developer ID signature or Apple notarization. Keep Gatekeeper enabled. Use a trusted source checkout to build locally.
+
+## What the Windows executable reads
 
 * Windows counters, physical interface totals, time, memory, CPU identification and process snapshots. These include executable names, process IDs, creation times, CPU time, working sets, I/O counts, thread counts and handle counts. The process reader does not request command lines or inspect process memory.
 * An optional local NVIDIA interface and compatible HWiNFO registry output. Local drivers and user controlled registry data can be wrong. Billy is a display tool. Never use it as a safety interlock.
@@ -10,7 +14,7 @@ Use this app in a normal desktop session. It asks for the caller's existing priv
 
 There is no telemetry, HTTP listener, remote dashboard, remote code loader, automatic update, process termination or driver installation in the app. Native imports are restricted to System32. This does not protect against a compromised operating system, driver, framework or writable application directory.
 
-## What persists
+## What persists on Windows
 
 Only display preferences, including optional window geometry, go to `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. The parser accepts a bounded set of settings, rejects oversized input, and ignores arbitrary paths. The app replaces existing settings through a temporary file in the same directory. Storage failures leave session choices usable. A saved choice to show names can make them visible on a future launch. Confirm privacy mode before sharing.
 

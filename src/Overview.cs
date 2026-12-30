@@ -11,7 +11,8 @@ namespace Billy {
         internal Data data = new Data();
         internal string processor=Snapshot.cpu;
         internal int page, order=2, offset, shown, matches;
-        internal bool descending=true, pinned, paused, zoom, editing;
+        internal bool descending=true, pinned, paused, editing;
+        internal Color CaptionColor{get{return bar;}}
         internal string query="", hover="";
         internal int inspect=-1;
         public Dictionary<string,RectangleF> buttons=new Dictionary<string,RectangleF>();
@@ -57,7 +58,9 @@ namespace Billy {
         public void Render(Graphics canvas,int width,int height){
             if(width<1||height<1)return;
             g=canvas;var saved=g.Save();
-            scale=Math.Max(.05f,compact?Math.Min(width/490f,height/324f):Math.Min(width/1400f,height/1030f));
+            float mini=Math.Min(width/490f,height/324f);
+            if(mini<1)mini=Math.Min(1,Math.Min(width/352f,height/244f));
+            scale=Math.Max(.05f,compact?mini:Math.Min(width/1400f,height/1030f));
             if(scale>1) scale=1+(scale-1)*.58f;
             W=width/scale;H=height/scale;
             buttons.Clear();keys.Clear();labels.Clear();
@@ -88,6 +91,9 @@ namespace Billy {
             foreach(var pair in buttons)if(pair.Value.Contains(x/scale,y/scale))return pair.Key;
             return "";
         }
+        internal bool HeaderDrag(Point p) {
+            return scale>0 && p.X>=0 && p.X<W*scale && p.Y>=0 && p.Y<(compact?56:head)*scale && Hit(p.X,p.Y)=="";
+        }
         internal int InspectIndex(string key,float x) {
             if(!key.StartsWith("chart.")||!buttons.ContainsKey(key))return -1;
             RectangleF rect=buttons[key];
@@ -109,8 +115,17 @@ namespace Billy {
         }
         void Control(string name,float x,float y,bool active=false) {
             Bind(name,x-19,y-19,38,38);
-            if(hover==name||active)Box(x-19,y-19,38,38,9,name=="close"?C(0xa02e43):active?this.active:roll);
-            Icon(name=="pause"&&paused?"play":name=="max"&&zoom?"restore":name,x,y,20,name=="close"&&hover==name?Color.White:active?blue:hover==name?white:dim);
+            if(hover==name||active)Box(x-19,y-19,38,38,9,active?this.active:roll);
+            Icon(name=="pause"&&paused?"play":name,x,y,20,active?blue:hover==name?white:dim);
+        }
+        void Pin(float x,float y,float width){
+            Bind("pin",x,y-19,width,38);
+            bool label=width>=94;
+            Color ink=pinned?blue:hover=="pin"?white:dim;
+            Box(x,y-19,width,38,9,pinned?active:hover=="pin"?roll:fill,pinned?blue:edge,pinned?1.6f:1);
+            Icon("pin",x+19,y,19,ink);
+            if(label)Text(pinned?"Pinned":"Pin on top",x+36,y-1,15,ink,1,0,width-40);
+            else if(pinned)Dot(x+31,y-12,3,blue);
         }
         void Header(){
             Box(0,0,W,head,0,bar);
@@ -130,17 +145,16 @@ namespace Billy {
             }
             string label=State;
             Color color=label=="Live"?mint:amber;
-            float led=W-470;
+            float led=W-478;
             Dot(led,38,8,A(color,28));Dot(led,38,4,color);
             Text(label,led+14,37,15.5f,color,1);
-            float px=W-377;
+            float px=W-382;
             Bind("period",px,18,70,40);
             Box(px,18,70,40,8,hover=="period"?roll:fill,line);
             Text((prefs.History/60)+" min",px+35,37,15,white,1,1);
-            Control("pause",W-280,38,paused);Control("pin",W-236,38,pinned);
-            Control("compact",W-192,38);Control("settings",W-148,38,page==4);
-            Line(W-126,25,W-126,51,line);
-            Control("min",W-104,38);Control("max",W-64,38);Control("close",W-24,38);
+            Control("pause",W-282,38,paused);Pin(W-250,38,126);
+            Line(W-113,25,W-113,51,line);
+            Control("compact",W-82,38);Control("settings",W-36,38,page==4);
         }
         void Footer(){
             var s=data.now;float y=H-26;

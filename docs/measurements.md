@@ -1,8 +1,12 @@
-# Reading the numbers
+# Reading the numbers on Windows
+
+For Apple silicon, see [Mac measurements](../macOS/README.md).
 
 ## Sampling and history
 
 The sampler runs on a background thread. Choose one, two or five seconds. Rendering follows a separate elapsed time clock. A smooth chart travels from the previous reading to the latest over a single interval. The endpoint can trail the number by up to that interval. Pause, hover over a main chart or switch to Steps for measured points. The app creates no intermediate observations. Quick events between samples can be missed.
+
+The lines use cubic Bézier curves. Each segment stays within the range of its two readings. At a turn the tangent becomes horizontal, so the peak or valley is still at the sample that produced it. A gap ends the curve. The moving marker, the filled area and the stroke follow the same path. Dense charts retain the low and high values in each pixel column. Averages, peak selection and the process at a given time all come from the original measurements.
 
 The history selector uses sample timestamps. Points are spaced by sample order, so irregular sampling can distort distance on the time axis. The left time label shows how much history is available. There is room for 15 minutes at one second plus an extra point for the sweep. Process charts keep about one minute, use an individual vertical scale with a 5% minimum and reset on process identity changes. Small core charts show at most one minute. The full CPU cores view pages through 24 logical processors at a time. Dense charts preserve the top and bottom crossing of each pixel column. Very short gaps can be narrower than a pixel.
 
