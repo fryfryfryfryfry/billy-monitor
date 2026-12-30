@@ -1,0 +1,100 @@
+using System;
+using System.Drawing;
+using System.Collections.Generic;
+using System.Linq;
+namespace Billy {
+    internal partial class Dashboard {
+        static readonly string[] fields={"Name","PID","CPU","Memory","I/O read","I/O write"};
+        int Compare(ProcessRow a,ProcessRow b){
+            int result=0;
+            if(order==0)result=String.Compare(a.Name,b.Name,StringComparison.OrdinalIgnoreCase);
+            else if(order==1)result=a.Pid.CompareTo(b.Pid);
+            else{
+                double ca=order==2?a.Cpu:order==3?a.MiB:order==4?a.ReadBps:a.WriteBps;
+                double cb=order==2?b.Cpu:order==3?b.MiB:order==4?b.ReadBps:b.WriteBps;
+                if(double.IsNaN(ca)!=double.IsNaN(cb))return double.IsNaN(ca)?1:-1;
+                result=ca.CompareTo(cb);
+            }
+            if(result==0)return a.Pid.CompareTo(b.Pid);
+            return descending?-result:result;
+        }
+        public ProcessRow[] Sorted(bool full) {
+            ProcessRow[] rows=data.now.procs.Rows;
+            if(full&&!prefs.HideNames&&query.Length>0) rows=rows.Where(o=>o.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||o.Pid.ToString().Contains(query)).ToArray();
+            else rows=(ProcessRow[])rows.Clone();
+            Array.Sort(rows,Compare);return rows;
+        }
+        public void GoTo(int p){page=p;offset=0;editing=false;hover="";focus="";inspect=-1;selected=0;if(p!=2)query="";}
+        public void SortBy(int idx){descending=idx==order?!descending:idx>=2;order=idx;offset=0;}
+        public void Scroll(int n){if(page==2)offset=Math.Max(0,Math.Min(matches-shown,offset+n));}
+        void Processes(float x,float y,float w,float h,bool full){
+            var rows=Sorted(full);matches=rows.Length;
+            Card(x,y,w,h,C(0x5c8ddd));
+            Heading(x,y,"tasks",full?"Processes":"Top processes",dim);
+            float l=x+24,r=x+w-24,dw=w-48;
+            if(full&&prefs.HideNames) {
+                Text("Names and IDs hidden   ·   V to show",r,y+33,16,mint,1,2);
+            }else if(full) {
+                Bind("search",r-370,y+14,370,40);
+                Box(r-370,y+14,370,40,10,bg,editing?blue:line);
+                Icon("find",r-348,y+34,19,dim);
+                string contents=query.Length==0&&!editing?"Search by name or PID   (Ctrl+F)":query+(editing?"|":"");
+                Text(contents,r-329,y+33,16,query.Length==0&&!editing?soft:white,0,0,286);
+                if(query.Length>0)Icon("close",r-20,y+34,16,dim);
+                Text(matches.ToString("N0")+(query==""?" running":" found"),l+150,y+34,15,dim);
+            } else {
+                Bind("all",r-123,y+12,130,43);
+                Text("View all",r-24,y+32,16,hover=="all"?white:blue,1,2);
+                Icon("next",r-6,y+33,16,hover=="all"?white:blue);
+            }
+            float[] columns={0,.305f,.575f,.712f,.85f,.99f};
+            float headY=y+81;
+            Box(x+1,headY-18,w-2,36,0,A(bg,124));
+            for(int i=0;i<6;i++) {
+                float xx=l+columns[i]*dw;
+                Color color=order==i||hover=="sort"+i?blue:dim;
+                Text(fields[i],xx,headY,14.5f,color,1,i==0?0:2);
+                if(order==i)Icon(descending?"down":"up",i==0?xx+61:xx-Length(fields[i],14.5f,1)-14,headY+1,15,color);
+                Bind("sort"+i,i==0?l:xx-112,headY-18,i==0?180:129,36);
+            }
+            Text("CPU history",l+dw*.351f,headY,14.5f,dim,1);
+            float body=y+100, room=h-100-(full?50:13);
+            shown=Math.Max(1,(int)(room/36.2f));
+            if(!full)shown=Math.Min(10,shown);
+            float rh=room/shown;
+            offset=full?Math.Max(0,Math.Min(offset,matches-shown)):0;
+            int count=Math.Min(shown,matches-offset);
+            for(int j=0;j<count;j++){
+                ProcessRow item=rows[offset+j];
+                float yy=body+(j+.5f)*rh;
+                if(j>0)Line(l,body+j*rh,r,body+j*rh,A(line,150));
+                float x0=l+dw*columns[2],x1=l+dw*columns[3];
+                Text(ProcessName(item),l,yy,16,white,1,0,dw*.239f);
+                Text(prefs.HideNames?"•••":item.Pid.ToString(),l+dw*columns[1],yy,15,dim,0,2);
+                Series history;
+                if(data.processes.TryGetValue(item.Pid,out history)){
+                    float start=l+.351f*dw, width=.113f*dw;
+                    Line(start,yy+10,start+width,yy+10,line);
+                    Plot(history,start,yy-10,width,20,Math.Min(61,60/prefs.Interval+1),Math.Max(5,history.Max(Math.Min(61,60/prefs.Interval+1))),blue,1.45f,true,false);
+                }
+                Text(Val(item.Cpu,"%","0.0"),x0,yy,16,blue,1,2);
+                Text(Memory(item.MiB),x1,yy,16,mint,0,2);
+                Text(Rate(item.ReadBps),l+dw*columns[4],yy,16,white,0,2);
+                Text(Rate(item.WriteBps),l+dw*columns[5],yy,16,white,0,2);
+            }
+            if(count==0)Text(data.now.procs.Count>0?"No matching processes":"Waiting for process data",x+w/2,body+room/2,18,dim,1,1);
+            if(full){
+                float yy=y+h-27;
+                Text("Rows "+(matches==0?0:offset+1)+" to "+(offset+count)+" of "+matches+"      ·      Scroll or use Page Up and Page Down",l,yy,15,dim);
+                Text("Previous",r-120,yy,16,offset>0?blue:soft,1,2);
+                Text("Next",r-12,yy,16,offset+count<matches?blue:soft,1,2);
+                Bind("prev",r-207,yy-20,100,40); Bind("next",r-85,yy-20,90,40);
+                if(shown<matches) {
+                    Box(r+10,body,5,room,2.5f,line);
+                    float thumb=Math.Max(23,room*shown/matches);
+                    Box(r+10,body+(room-thumb)*offset/(matches-shown),5,thumb,2.5f,dim);
+                }
+            }
+        }
+    }
+}

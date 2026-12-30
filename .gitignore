@@ -1,0 +1,12 @@
+/bin/
+/obj/
+/.vs/
+*.suo
+*.user
+*.exe
+*.dll
+*.pdb
+*.zip
+preferences.ini
+Thumbs.db
+Desktop.ini

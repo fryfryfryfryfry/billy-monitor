@@ -1,0 +1,359 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Linq;
+
+namespace Billy {
+    internal partial class Dashboard {
+        internal Data data = new Data();
+        internal string processor=Snapshot.cpu;
+        internal int page, order=2, offset, shown, matches;
+        internal bool descending=true, pinned, paused, zoom, editing;
+        internal string query="", hover="";
+        internal int inspect=-1;
+        public Dictionary<string,RectangleF> buttons=new Dictionary<string,RectangleF>();
+        float W,H;
+        public float scale;
+        internal Preferences prefs=new Preferences();
+        internal int span {get{return data.Back(prefs.History);}}
+        internal bool compact,saveFailed;
+        internal int corePage,selected;
+        internal string focus="";
+        internal readonly List<string> keys=new List<string>();
+        internal readonly Dictionary<string,string> labels=new Dictionary<string,string>();
+        internal string Temp(double v){return Val(prefs.Fahrenheit?v*1.8+32:v,prefs.Fahrenheit?" °F":" °C","0.#");}
+        internal string Transfer(double v){return Rate(v,!prefs.NetworkBytes);}
+        internal string ProcessName(ProcessRow r){return prefs.HideNames?"Private process":r.Name;}
+        internal string State {
+            get{
+                var v=data.now;
+                if(paused)return "Paused";
+                if(v.time==DateTime.MinValue)return "Starting";
+                if((DateTime.Now-v.time).TotalSeconds>prefs.Interval*2.5+1)return "Delayed";
+                if(data.cpu.Count<2)return "Starting";
+                return double.IsNaN(v.sys.Cpu)||double.IsNaN(v.sys.TotalMiB)||v.procs.Count==0?"Partial":"Live";
+            }
+        }
+        const float margin=24,gap=16,head=76;
+        public static string Num(double v,string format="0") {return double.IsNaN(v)?"—":v.ToString(format);}
+        static string Val(double v,string unit,string format="0") {return double.IsNaN(v)?"—":Num(v,format)+unit;}
+        static string Pct(double v) {return Val(v,"%");}
+        static string Rate(double v,bool bits=false) {
+            if(double.IsNaN(v))return "—";
+            double b=bits?8*v:v,k=bits?1000:1024;
+            string[] u=bits?new[]{"bps","Kbps","Mbps","Gbps","Tbps"}:new[]{"B/s","KiB/s","MiB/s","GiB/s","TiB/s"};
+            int i=0;while(b>=k&&i<4){b/=k;i++;}
+            return Num(b,i==0||b>=100?"0":b<10?"0.00":"0.0")+" "+u[i];
+        }
+        static string Memory(double mib) {return double.IsNaN(mib)?"—":mib>=1024?Num(mib/1024,"0.00")+" GiB":Num(mib,"0.0")+" MiB";}
+        static string TimeUp(double seconds){
+            if(double.IsNaN(seconds))return "—";
+            TimeSpan t=TimeSpan.FromSeconds(seconds);
+            return (t.Days>0?t.Days+"d ":"")+t.ToString(@"hh\:mm\:ss");
+        }
+        public void Render(Graphics canvas,int width,int height){
+            if(width<1||height<1)return;
+            g=canvas;var saved=g.Save();
+            scale=Math.Max(.05f,compact?Math.Min(width/490f,height/324f):Math.Min(width/1400f,height/1030f));
+            if(scale>1) scale=1+(scale-1)*.58f;
+            W=width/scale;H=height/scale;
+            buttons.Clear();keys.Clear();labels.Clear();
+            g.ScaleTransform(scale,scale);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            g.Clear(bg);
+            if(compact)Compact();else{
+            Header();
+            if(page==0)Overview();
+            if(page==1)Cores();
+            if(page==2)Processes(margin,head+18,W-margin*2,H-head-71,true);
+            if(page==3)Timeline();
+            if(page==4)Settings();
+            Footer();
+            }
+            if(focus!=""&&buttons.ContainsKey(focus)){
+                var f=buttons[focus];Box(f.X+1,f.Y+1,f.Width-2,f.Height-2,7,Color.Transparent,blue,2.5f);
+            }
+            Box(.6f,.6f,W-1.2f,H-1.2f,0,Color.Transparent,edge,1.2f);
+            g.Restore(saved);g=null;
+        }
+        void Bind(string id,float x,float y,float w,float h,string label=null) {
+            buttons[id]=new RectangleF(x,y,w,h);keys.Add(id);labels[id]=label??Label(id);
+        }
+        internal string Hit(float x,float y) {
+            foreach(var pair in buttons)if(pair.Value.Contains(x/scale,y/scale))return pair.Key;
+            return "";
+        }
+        internal int InspectIndex(string key,float x) {
+            if(!key.StartsWith("chart.")||!buttons.ContainsKey(key))return -1;
+            RectangleF rect=buttons[key];
+            return Math.Max(0,(int)Math.Round((rect.Right-x/scale)/rect.Width*Math.Min(data.cpu.Count-1,span)));
+        }
+        void CrossHair(string key,Series series,float x,float y,float w,float h,Color c) {
+            Bind(key,x,y,w,h);
+            int n=Math.Min(span,series.Count-1);
+            if(key!=hover||n<1||inspect<0||inspect>n)return;
+            float at=x+w-w*inspect/n;
+            double value=series[inspect];
+            Line(at,y,at,y+h,A(c,172),1.3f);
+            if(!double.IsNaN(value)){float mid=y+h-h*(float)value/100;Dot(at,mid,5,c);Dot(at,mid,2.4f,bg);}
+            double degrees=(key=="chart.cpu"?data.cpuHeat:data.gpuHeat)[inspect];
+            float pos=Math.Max(x,Math.Min(x+w-224,at-112));
+            float top=value>=58?y+h-35:y+3;
+            Box(pos,top,224,31,7,bar,A(c,164));
+            if(!double.IsNaN(data.stamps[inspect]))Text(DateTime.FromOADate(data.stamps[inspect]).ToString("HH:mm:ss")+"    "+Pct(value)+"    "+Temp(degrees),pos+112,top+15,15,white,1,1);
+        }
+        void Control(string name,float x,float y,bool active=false) {
+            Bind(name,x-19,y-19,38,38);
+            if(hover==name||active)Box(x-19,y-19,38,38,9,name=="close"?C(0xa02e43):active?this.active:roll);
+            Icon(name=="pause"&&paused?"play":name=="max"&&zoom?"restore":name,x,y,20,name=="close"&&hover==name?Color.White:active?blue:hover==name?white:dim);
+        }
+        void Header(){
+            Box(0,0,W,head,0,bar);
+            Line(0,head,W,head,line);
+            g.DrawImage(orb,18,9,58,58);
+            Text("Billy",84,36,34,white,1);
+            Line(169,24,169,53,line,1.6f);
+            float start=240+(W-1400)*.45f;
+            for(int i=0;i<4;i++) {
+                float x=start+i*144;
+                Bind("page"+i,x-66,10,132,62,Pages[i]);
+                Text(Pages[i],x,38,17.5f,page==i?white:hover=="page"+i?blue:dim,1,1);
+                if(page==i) {
+                    float w=Length(Pages[i],17.5f,1)+14;
+                    Box(x-w/2,head-3,w,3,1.5f,blue);
+                }
+            }
+            string label=State;
+            Color color=label=="Live"?mint:amber;
+            float led=W-470;
+            Dot(led,38,8,A(color,28));Dot(led,38,4,color);
+            Text(label,led+14,37,15.5f,color,1);
+            float px=W-377;
+            Bind("period",px,18,70,40);
+            Box(px,18,70,40,8,hover=="period"?roll:fill,line);
+            Text((prefs.History/60)+" min",px+35,37,15,white,1,1);
+            Control("pause",W-280,38,paused);Control("pin",W-236,38,pinned);
+            Control("compact",W-192,38);Control("settings",W-148,38,page==4);
+            Line(W-126,25,W-126,51,line);
+            Control("min",W-104,38);Control("max",W-64,38);Control("close",W-24,38);
+        }
+        void Footer(){
+            var s=data.now;float y=H-26;
+            Icon("clock",36,y,18,dim);
+            Text("Uptime",54,y,15,dim); Text(TimeUp(s.sys.Uptime),115,y,15,white,1);
+            float x=290;string[] tags={"Processes","Threads","Process handles"};
+            int[] nums={s.procs.Count,s.procs.ThreadCount,s.procs.HandleCount};
+            for(int i=0;i<3;i++){Line(x-21,y-8,x-21,y+8,line);Text(tags[i],x,y,15,dim);Text(s.procs.Count>0?nums[i].ToString("N0"):"—",x+Length(tags[i],15)+12,y,15,white,1);x+=181;}
+            if(saveFailed)Text("Settings only saved for this session",W-margin,y,15,amber,1,2);
+            else if(s.time!=DateTime.MinValue) Text((paused?"Frozen at  ":"Sampled  ")+s.time.ToString("h:mm:ss tt")+"     ·     "+prefs.Interval+" s interval",W-margin,y,15,dim,0,2);
+        }
+        Bitmap landscape,scene;
+        int sceneWidth,sceneHeight;
+        bool sceneLight,sceneGpu,sceneContrast;
+        void Stage(float y,float h){
+            int w=(int)Math.Ceiling(W*scale),height=(int)Math.Ceiling((y+h)*scale)+1;
+            if(scene==null||sceneWidth!=w||sceneHeight!=height||sceneLight!=light||sceneGpu!=prefs.ShowGpu||sceneContrast!=highContrast){
+                if(scene!=null)scene.Dispose();
+                sceneWidth=w;sceneHeight=height;sceneLight=light;sceneGpu=prefs.ShowGpu;sceneContrast=highContrast;
+                scene=new Bitmap(w,height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                var keep=g;
+                using(var surface=Graphics.FromImage(scene)){
+                    g=surface;g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;
+                    Landscape(y,h);
+                }
+                g=keep;
+            }
+            var state=g.Save();g.ResetTransform();g.DrawImageUnscaled(scene,0,0);g.Restore(state);
+        }
+        bool day;
+        void Landscape(float y,float h){
+            float x=margin,w=W-2*margin;
+            using(var path=Round(x,y,w,h,20)){
+                var save=g.Save();g.SetClip(path);
+                using(var brush=new SolidBrush(panel))g.FillPath(brush,path);
+                if(!highContrast){
+                    if(landscape==null||day!=light){
+                        if(landscape!=null)landscape.Dispose();
+                        day=light;
+                        using(var file=typeof(Dashboard).Assembly.GetManifestResourceStream(day?"sunlake":"moonlake"))
+                        using(var source=Image.FromStream(file))landscape=new Bitmap(source);
+                    }
+                    float height=Math.Max(h,Math.Min(w/3,h*1.34f)),wide=w;
+                    g.InterpolationMode=InterpolationMode.Bilinear;
+                    g.DrawImage(landscape,new RectangleF((W-wide)/2,y-height*.092f,wide,height));
+                    using(var sides=new LinearGradientBrush(new PointF(x,y),new PointF(x+w,y),panel,panel)){
+                        var shade=light?C(0xf2f9fc):C(0x04101d);
+                        int a=light?104:190,b=light?80:174;
+                        sides.InterpolationColors=new ColorBlend(6){
+                            Colors=new[]{A(shade,a),A(shade,b),A(shade,8),A(shade,8),A(shade,b),A(shade,a)},
+                            Positions=new[]{0f,.402f,.47f,.53f,.598f,1f}};
+                        g.FillPath(sides,path);
+                    }
+                    using(var bottom=new LinearGradientBrush(new PointF(x,y),new PointF(x,y+h),panel,panel)){
+                        bottom.InterpolationColors=new ColorBlend(4){
+                            Colors=new[]{A(panel,0),A(panel,0),A(panel,221),panel},
+                            Positions=new[]{0f,.405f,.646f,1f}};
+                        g.FillPath(bottom,path);
+                    }
+                    if(!prefs.ShowGpu)Box(x,y,w,h,0,A(panel,180));
+                }
+                g.Restore(save);
+                using(var pen=new Pen(edge,1))g.DrawPath(pen,path);
+            }
+        }
+        void Overview(){
+            float y=head+18,h=365+Math.Min(100,(H-1108)*.23f), w=(W-2*margin-gap)/2;
+            Stage(y,h);
+            Hero(margin,y,prefs.ShowGpu?w:W-2*margin,h,false);if(prefs.ShowGpu)Hero(margin+w+gap,y,w,h,true);
+            y+=h+gap;w=(W-2*margin-2*gap)/3;
+            for(int i=0;i<3;i++)Small(margin+i*(w+gap),y,w,202,i);
+            y+=202+gap;
+            Processes(margin,y,W-2*margin,H-53-y,false);
+        }
+        void Heading(float x,float y,string icon,string label,Color c,string detail=""){
+            Icon(icon,x+35,y+33,24,c);
+            Text(label,x+58,y+32,21,white,1);
+            if(detail!=""){
+                float step=Length(label,21,1)+x+76;
+                Line(step,y+24,step,y+43,edge);
+                Text(detail,step+16,y+33,16,dim,0,0,icon=="cpu"?260:380);
+            }
+        }
+        void Hero(float x,float y,float w,float h,bool gpu) {
+            var v=data.now; var s=v.sys; var a=v.gpu;
+            float l=x+24,r=x+w-24;
+            Color c=gpu?purple:blue;
+            float mid=y+h-154;
+            float inset=prefs.ShowGpu?Math.Min(w*.187f,214):0;
+            float left=gpu?l+inset:l,right=gpu?r:r-inset;
+            Icon(gpu?"gpu":"cpu",left+12,y+33,23,c);
+            Text(gpu?"GPU":"CPU",left+33,y+32,20,white,1);
+            Text(gpu?a.Name:processor,left+94,y+33,16.5f,white,0,0,right-left-200);
+            Text(Temp(gpu?a.Temperature:v.CpuTemp),right,y+32,18,c,1,2);
+            Series hist=gpu?data.gpu:data.cpu;
+            double load=gpu?a.Load:s.Cpu;
+            float cy=(y+53+mid)/2-13;
+            string num=Num(load);
+            Bind(gpu?"gpuInfo":"bycpu",left,y+54,164,mid-y-54,gpu?"GPU history":"Processes by CPU share");
+            Text(num,left,cy,68,load>=prefs.Threshold?amber:white,1);
+            if(!double.IsNaN(load))Text("%",left+Length(num,68,1)+5,cy+12,29,c,1);
+            Text("Avg "+Pct(hist.Avg(span+1)),left,cy+53,15,white,1);
+            Text("Peak "+Pct(hist.Max(span+1)),left+80,cy+53,15,white,1);
+            float px=left+195,pw=right-px-7,py=y+68,ph=mid-py-35;
+            for(int i=0;i<=4;i++){
+                float yy=py+ph*i/4;
+                Line(px,yy,px+pw,yy,i==4?edge:line);
+                if(i%2==0)Text((100-i*25).ToString(),px-10,yy,12.5f,soft,0,2);
+            }
+            for(int i=1;i<6;i++){float xx=px+pw*i/6;Line(xx,py,xx,py+ph,A(line,150));}
+            int n=Math.Min(hist.Count-1,span);
+            Plot(hist,px,py,pw,ph,span+1,100,c,2.4f);
+            CrossHair(gpu?"chart.gpu":"chart.cpu",hist,px,py,pw,ph,c);
+            if(n>0&&!double.IsNaN(data.stamps[n]))n=(int)Math.Round((data.now.time-DateTime.FromOADate(data.stamps[n])).TotalSeconds);
+            Text(n<=0?"":n<120?n+"s ago":(n/60.0).ToString("0.#")+"m ago",px,py+ph+15,13,dim);
+            Text(paused?"Paused":"Now",px+pw,py+ph+15,13,dim,0,2);
+            Line(l,mid+3,r,mid+3,A(dim,80));
+            if(gpu && (a.EngineOnly||(double.IsNaN(a.Load)&&double.IsNaN(a.UsedMiB)&&double.IsNaN(a.Power)))){
+                bool hasEngines=a.EngineOnly&&!double.IsNaN(a.Load);
+                Text(hasEngines?"Windows GPU engines":"GPU data unavailable",l,mid+38,21,white,1);
+                Text(hasEngines?"Shows the busiest engine across adapters.":"This driver may not expose supported counters.",l,mid+77,17,dim);
+                Text(hasEngines?"Temperature, clocks and power need compatible hardware.":"You can hide this panel in Settings.",l,mid+108,16,dim);
+            }else if(gpu){
+                float cw=(w-48-34)/2;
+                for(int i=0;i<2;i++){
+                    float q=l+i*(cw+34);
+                    double use=i==0?a.UsedMiB/1024:a.Power,total=i==0?a.TotalMiB/1024:a.PowerLimit;
+                    string fmt=i==0?"0.0":"0";
+                    Text(i==0?"VRAM":"Power",q,mid+31,16,dim,1);
+                    Text(Num(use,fmt)+" / "+Num(total,fmt)+(i==0?" GiB":" W"),q+cw,mid+31,16.5f,white,1,2);
+                    Rail(q,mid+52,cw,use/total,i==0?purple:amber,9,38);
+                }
+                string[] titles={"Graphics clock","Memory clock","Fan","Encode","Decode"};
+                string[] values={Val(a.ClockMHz," MHz"),Val(a.MemClockMHz," MHz"),Pct(a.Fan),Pct(a.Encoder),Pct(a.Decoder)};
+                float[] positions={0,.25f,.5f,.67f,.86f};
+                for(int i=0;i<5;i++){
+                    float xx=l+positions[i]*(w-48);
+                    Text(titles[i],xx,mid+93,14.5f,dim);
+                    Text(values[i],xx,mid+121,19,white,1);
+                }
+            }else{
+                Text("Logical processors     ·     "+Val(s.ClockMHz/1000," GHz","0.00"),l,mid+27,15.5f,dim,1);
+                Bind("expand",l,mid+8,r-l,131);
+                Text(data.logical.Length+" threads",r-21,mid+27,15,hover=="expand"?white:blue,1,2);
+                Icon("next",r-6,mid+28,15,blue);
+                int visible=Math.Min(data.logical.Length,64),cols=(visible+1)/2;
+                float cell=(w-48+5)/cols;
+                for(int i=0;i<visible;i++){
+                    float tile=l+cell*(i%cols),top=mid+47+(i/cols)*44;
+                    Box(tile,top,cell-5,38,5,A(bg,180),edge);
+                    Plot(data.logical[i],tile+3,top+3,cell-11,31,Math.Min(data.Back(60)+1,span+1),100,c,1.2f,true,false);
+                }
+            }
+        }
+        void Small(float x,float y,float w,float h,int i) {
+            var s=data.now.sys;float l=x+24,r=x+w-24;
+            Color c=i==0?mint:i==1?amber:sky;
+            Card(x,y,w,h,c);
+            Heading(x,y,i==0?"ram":i==1?"disk":"net",i==0?"Memory":i==1?"Storage":"Network",c);
+            Bind(i==0?"bymem":i==1?"bydisk":"bynet",x,y,w,h);
+            if(i<2){
+                double total=i==0?s.TotalMiB/1024:data.now.Capacity;
+                double used=i==0?s.UsedMiB/1024:total-data.now.Free;
+                Text(i==0?"Physical RAM":Snapshot.drive.Substring(0,2)+"   ·   "+Val(data.now.Free," GiB free","N0")+"   ·   "+Val(s.DiskBusy,"% active"),r,y+33,15,dim,0,2);
+                string top=Num(used,i==0?"0.0":"N0");
+                Text(top,l,y+78,36,white,1);
+                Text("/  "+Num(total,i==0?"0.0":"N0")+" GiB",l+Length(top,36,1)+11,y+85,18,dim);
+                Text(Pct(100*used/total),r,y+81,25,c,1,2);
+                Rail(l,y+114,w-48,used/total,c,11,52);
+                if(i==0) {
+                    Text("Available",l,y+162,16,dim);
+                    Text(Val(total-used," GiB","0.0"),r,y+161,19,white,1,2);
+                } else {
+                    Text("All read",l,y+161,15,dim);
+                    Text(Rate(s.DiskRead),l+60,y+161,16,white,1);
+                    Text("All write",x+.51f*w,y+161,15,dim);
+                    Text(Rate(s.DiskWrite),x+.51f*w+68,y+161,16,white,1);
+                }
+            } else {
+                Text(prefs.HideNames?"Network adapters":s.Adapter,r,y+32,15,dim,0,2,w-196);
+                float high=(float)Math.Max(1,Math.Max(data.down.Max(span+1),data.up.Max(span+1)));
+                for(int j=0;j<3;j++)Line(l,y+65+j*30,r,y+65+j*30,line);
+                Plot(data.down,l,y+65,w-48,60,span+1,high,sky,1.9f,true,false);
+                Plot(data.up,l,y+65,w-48,60,span+1,high,mint,1.8f,false,false);
+                Icon("down",l+8,y+162,18,sky);Text(Transfer(s.NetDown),l+26,y+161,17,white,1);
+                Icon("up",x+w*.54f,y+162,18,mint);Text(Transfer(s.NetUp),x+w*.54f+18,y+161,17,white,1);
+            }
+        }
+        void Cores(){
+            var s=data.now.sys;
+            int total=data.logical.Length,first=corePage*24,count=Math.Min(24,total-first);
+            Text(processor,margin,head+40,23,white,1,0,450);
+            Text(total+" threads    ·    "+Pct(s.Cpu)+" total    ·    "+Val(s.ClockMHz/1000," GHz","0.00")+"    ·    "+Temp(data.now.CpuTemp)+"    ·    Peak  "+Temp(data.cpuHeat.Max(span+1)),W-margin,head+40,17,dim,1,2);
+            float top=head+80;
+            int columns=count<=2?Math.Max(1,count):count<=6?3:count<=16?4:6,rows=Math.Max(1,(count+columns-1)/columns);
+            float w=(W-2*margin-(columns-1)*gap)/columns,h=(H-top-53-(total>24?64:0)-(rows-1)*gap)/rows;
+            for(int j=0;j<count;j++){
+                int i=j+first;
+                Series a=data.logical[i];
+                float x=margin+(w+gap)*(j%columns),y=top+(h+gap)*(j/columns);
+                Color c=a[0]>=prefs.Threshold?amber:blue;
+                Card(x,y,w,h,c);
+                Text("CPU "+i,x+16,y+28,16,dim,1);
+                Text(Pct(a[0]),x+w-16,y+27,22,white,1,2);
+                for(int k=0;k<=4;k++)Line(x+17,y+57+(h-100)*k/4,x+w-17,y+57+(h-100)*k/4,line);
+                Plot(a,x+17,y+57,w-34,h-100,span+1,100,c,1.65f);
+                Text("Avg  "+Pct(a.Avg(span+1)),x+16,y+h-21,14,dim);
+                Text("Peak  "+Pct(a.Max(span+1)),x+w-16,y+h-21,14,dim,0,2);
+            }
+            if(total>24){
+                Text("Threads "+(first+1)+" to "+(first+count)+" of "+total,margin,H-80,17,dim);
+                if(first>0)Pill("coresPrev","Previous",W-300,H-104,126,45);
+                if(first+count<total)Pill("coresNext","Next",W-160,H-104,126,45);
+            }
+        }
+    }
+}
