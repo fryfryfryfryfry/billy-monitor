@@ -84,11 +84,13 @@ namespace Billy {
             int n=span,b=Viewed;
             float l=margin+24,r=W-l,y=head+18;
             Card(margin,y,W-margin*2,127,blue);
-            Text(At(b),l,y+42,33,white,1);
+            Reading("time",At(b),l,y+42,33,white,1);
             Text(b==0?(paused?"Paused":"Latest sample"):Math.Round((data.stamps[0]-data.stamps[b])*86400)+" s earlier",l,y+88,16,dim);
             Line(l+167,y+22,l+167,y+106,line);
             Text("Highest CPU share at this sample",l+195,y+37,16,dim);
-            Text(Lead(b),l+195,y+80,25,white,1,0,W-855);
+            var leader=data.Leader(b);
+            if(leader!=null)Reading("lead"+leader.Pid,Lead(b),l+195,y+80,25,white,1,0,W-855);
+            else Text(Lead(b),l+195,y+80,25,white,1,0,W-855);
             Pill("peak","CPU peak",r-396,y+20,124,47);
             Pill("older","Earlier",r-262,y+20,96,47);
             Pill("newer","Later",r-156,y+20,84,47);
@@ -111,7 +113,7 @@ namespace Billy {
                 Dot(l+6,mid-17,5,c);
                 Text(labels[i],l+23,mid-18,19,dim,1);
                 bool warn=i<3&&v>=prefs.Threshold;
-                Text((i<4?Pct(v):Transfer(v))+(warn?"   High":""),l+21,mid+16,25,warn?amber:white,1);
+                Reading("value"+i,(i<4?Pct(v):Transfer(v))+(warn?"   High":""),l+21,mid+16,25,warn?amber:white,1);
                 double max=a.Max(n+1),ceiling=i<4?100:Math.Max(1,max);
                 float yy=top+18;
                 for(int j=0;j<3;j++)Line(x,yy+h*j/2,x+w,yy+h*j/2,line);
@@ -125,11 +127,11 @@ namespace Billy {
                     Dot(marker,at,5,c);Dot(marker,at,2,panel);
                 }
                 Text("Peak",r,mid-17,16,dim,0,2);
-                Text(i<4?Pct(max):Transfer(max),r,mid+15,20,c,1,2);
+                Reading("peak"+i,i<4?Pct(max):Transfer(max),r,mid+15,20,c,1,2);
             }
-            Text(At(n),x,H-99,16,dim);
-            Text("High at "+prefs.Threshold+"%   ·   "+Math.Min(n+1,data.stamps.Count).ToString("N0")+" samples shown",x+w/2,H-99,15,dim,1,1);
-            Text(At(0),x+w,H-99,16,dim,0,2);
+            Reading("from",At(n),x,H-99,16,dim);
+            Reading("capacity","High at "+prefs.Threshold+"%   ·   "+Math.Min(n+1,data.stamps.Count).ToString("N0")+" samples shown",x+w/2,H-99,15,dim,1,1);
+            Reading("to",At(0),x+w,H-99,16,dim,0,2);
         }
         void Compact(){
             g.DrawImage(orb,8,8,40,40);
@@ -151,7 +153,7 @@ namespace Billy {
                 double v=a[i][0];Color c=cs[i];
                 Dot(21,y+rh/2,4,c);
                 Text(names[i],35,y+rh/2,16,dim,1);
-                Text(i<4?Pct(v):Transfer(v),88,y+rh/2,18,i<3&&v>=prefs.Threshold?amber:white,1);
+                Reading("compact"+i,i<4?Pct(v):Transfer(v),88,y+rh/2,18,i<3&&v>=prefs.Threshold?amber:white,1);
                 float start=W<420?189:219;
                 Plot(a[i],start,y+10,W-start-26,rh-20,span+1,i<4?100:Math.Max(1,a[i].Max(span+1)),c,1.8f);
                 Bind("mini"+i,10,y,W-20,rh,i==4?"Download speed and timeline":names[i]+" details");

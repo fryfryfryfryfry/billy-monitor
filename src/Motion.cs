@@ -25,30 +25,31 @@ namespace Billy {
         internal float Progress {get{return !Moving?1:Math.Min(1f,(float)clock.Elapsed.TotalSeconds/prefs.Interval);}}
         internal void Accept(Snapshot sample){
             data.Add(sample);
+            AdvanceReadings();
             clock.Restart();dirty=true;
         }
         internal void ReleaseCache(){
+            ResetReadings();
             ClearTraces();if(still!=null){still.Dispose();still=null;}
             dirty=true;
         }
         internal void PaintFrame(Graphics target,int width,int height,float progress){
             if(width<1||height<1)return;
             if(!Moving || (long)width*height>16588800){
-                if(still!=null)ReleaseCache();
-                Render(target,width,height);
+                ReleaseCache();
+                TrackReadings(target,width,height);
                 return;
             }
             if(still==null||bufferSize.Width!=width||bufferSize.Height!=height){
-                ReleaseCache();
+                if(still!=null)ReleaseCache();
                 bufferSize=new Size(width,height);
                 cache.MaximumBuffer=new Size(width+1,height+1);
                 still=cache.Allocate(target,new Rectangle(0,0,width,height));
             }
-            // Typography, grid, cards, lists and axes change at sampling speed.
-            // Only the graph paths are recomputed between samples.
+            // Cache the static layout. Repaint just the sweep and changed glyphs.
             if(dirty){
                 ClearTraces();collecting=true;
-                try{Render(still.Graphics,width,height);}
+                try{TrackReadings(still.Graphics,width,height);}
                 finally{collecting=false;}
                 dirty=false;
             }
@@ -56,6 +57,7 @@ namespace Billy {
             var state=target.Save();g=target;
             g.ScaleTransform(scale,scale);g.InterpolationMode=InterpolationMode.Bilinear;g.SmoothingMode=SmoothingMode.AntiAlias;
             foreach(var trace in traces)trace(progress);
+            PaintReadings(progress);
             target.Restore(state);g=null;
         }
         // While the history is filling, expand its scale continuously too.

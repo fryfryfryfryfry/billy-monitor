@@ -1,15 +1,32 @@
 #!/bin/bash
-# Build for this Mac only. The temporary signature is for local development.
+# Default to an ad hoc signature. Distribution requires an explicit identity.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ "$(uname -m)" != arm64 ]]; then
     echo "Use a native Apple silicon shell on macOS." >&2
     exit 1
 fi
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --test ) ]]; then
-    echo 'Usage: bash macOS/build.sh [--test]' >&2
-    exit 2
-fi
+tests=0
+identity=''
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --test) tests=1 ;;
+        --developer-id)
+            if [[ ! "${2:-}" =~ ^[A-Fa-f0-9]{40}$ ]]; then
+                echo 'Supply a Developer ID Application certificate fingerprint.' >&2
+                exit 2
+            fi
+            identity=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
+            if ! security find-identity -v -p codesigning | awk -v id="$identity" \
+                '$2 == id && /"Developer ID Application:/ {found=1} END {exit !found}'; then
+                echo 'Developer ID Application signing identity unavailable.' >&2
+                exit 1
+            fi
+            shift ;;
+        *) echo 'Usage: bash macOS/build.sh [--test] [--developer-id SHA1]' >&2; exit 2 ;;
+    esac
+    shift
+done
 mkdir -p ../bin
 build="$(mktemp -d ../bin/BillyMac.XXXXXXXX)"
 app="$build/Billy Monitor.app"
@@ -33,11 +50,18 @@ for side in 16 32 128 256 512; do
     done
 done
 iconutil -c icns "$build/Billy.iconset" -o "$resources/Billy.icns"
-codesign --sign - --timestamp=none "$app"
-codesign --verify --strict --verbose=2 "$app"
 lipo -verify_arch arm64 "$contents/MacOS/BillyMonitor"
-if [[ "${1:-}" = --test ]]; then
+if [[ "$tests" = 1 ]]; then
     xcrun swiftc "${flags[@]}" -D TEST Sources/*.swift Tests/*.swift "$build/Readings.o" -o "$build/MonitorTests"
+    cp Marble.png "$build"
     "$build/MonitorTests"
 fi
+if [[ -n "$identity" ]]; then
+    codesign --sign "$identity" --options runtime --timestamp "$app"
+    codesign --display --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
+    codesign --display --verbose=4 "$app" 2>&1 | grep '^Timestamp='
+else
+    codesign --sign - --options runtime --timestamp=none "$app"
+fi
+codesign --verify --strict --verbose=2 "$app"
 printf 'Built %s\n' "$app"

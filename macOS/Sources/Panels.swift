@@ -43,11 +43,11 @@ struct ChartPanel: View {
                 HStack {
                     Label(title, systemImage: symbol).font(.headline).foregroundStyle(color)
                     Spacer(minLength: 8)
-                    Text(value).font(.system(size: 23, weight: .semibold, design: .rounded))
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                    Readout(value).font(.system(size: 23, weight: .semibold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.65)
                 }
                 graph.frame(height: height)
-                Text(note).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Readout(note, alignment: .leading).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .help(note)
             }
         }
@@ -144,13 +144,14 @@ struct Panels: View {
                     Button("CPU peak") { model.peak() }.disabled(!model.visible.contains { $0.cpu != nil })
                     Button { model.step(-1) } label: { Image(systemName: "chevron.left") }
                         .accessibilityLabel("Previous sample").keyboardShortcut(.leftArrow, modifiers: [.command])
-                    Text(Format.time(current?.time)).monospacedDigit()
+                    Readout(Format.time(current?.time))
                     Button { model.step(1) } label: { Image(systemName: "chevron.right") }
                         .accessibilityLabel("Next sample").keyboardShortcut(.rightArrow, modifiers: [.command])
                     Button("Now") { if model.paused { model.togglePause() } }.disabled(!model.paused)
                     Spacer()
                     if let leader = current?.leader {
-                        Text((model.privateMode ? "Private process" : leader.name) + "   " + Format.percent(leader.cpu) + " CPU")
+                        Text(model.privateMode ? "Private process" : leader.name).lineLimit(1).foregroundStyle(.secondary)
+                        Readout(Format.percent(leader.cpu) + " CPU").id(leader.id)
                             .lineLimit(1).foregroundStyle(.secondary)
                     }
                 }
@@ -160,7 +161,7 @@ struct Panels: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(item.0).font(.headline).foregroundStyle(item.1)
-                            Text(item.3(current.flatMap(item.2))).monospacedDigit()
+                            Readout(item.3(current.flatMap(item.2)), alignment: .leading)
                         }.frame(width: 130, alignment: .leading)
                         graph(item.1, item.4, item.2)
                             .frame(height: 65)
@@ -215,8 +216,8 @@ struct ProcessList: View {
                         Text(hidden ? "Private process" : row.name).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !hidden { Text(String(row.id)).foregroundStyle(.secondary).frame(width: 76, alignment: .trailing) }
-                        Text(Format.percent(row.cpu)).frame(width: 122, alignment: .trailing)
-                        Text(Format.number(row.resident / 1_048_576) + " MiB").frame(width: 142, alignment: .trailing)
+                        Readout(Format.percent(row.cpu)).frame(width: 122, alignment: .trailing)
+                        Readout(Format.number(row.resident / 1_048_576) + " MiB").frame(width: 142, alignment: .trailing)
                     }.monospacedDigit().frame(height: 27)
                 }
             }

@@ -41,7 +41,7 @@ namespace Billy {
                 string contents=query.Length==0&&!editing?"Search by name or PID   (Ctrl+F)":query+(editing?"|":"");
                 Text(contents,r-329,y+33,16,query.Length==0&&!editing?soft:white,0,0,286);
                 if(query.Length>0)Icon("close",r-20,y+34,16,dim);
-                Text(matches.ToString("N0")+(query==""?" running":" found"),l+150,y+34,15,dim);
+                Reading("matched",matches.ToString("N0")+(query==""?" running":" found"),l+150,y+34,15,dim);
             } else {
                 Bind("all",r-123,y+12,130,43);
                 Text("View all",r-24,y+32,16,hover=="all"?white:blue,1,2);
@@ -77,15 +77,15 @@ namespace Billy {
                     Line(start,yy+10,start+width,yy+10,line);
                     Plot(history,start,yy-10,width,20,Math.Min(61,60/prefs.Interval+1),Math.Max(5,history.Max(Math.Min(61,60/prefs.Interval+1))),blue,1.45f,true,false);
                 }
-                Text(Val(item.Cpu,"%","0.0"),x0,yy,16,blue,1,2);
-                Text(Memory(item.MiB),x1,yy,16,mint,0,2);
-                Text(Rate(item.ReadBps),l+dw*columns[4],yy,16,white,0,2);
-                Text(Rate(item.WriteBps),l+dw*columns[5],yy,16,white,0,2);
+                Reading("p0."+item.Pid,Val(item.Cpu,"%","0.0"),x0,yy,16,blue,1,2,source:history);
+                Reading("p1."+item.Pid,Memory(item.MiB),x1,yy,16,mint,0,2,source:history);
+                Reading("p2."+item.Pid,Rate(item.ReadBps),l+dw*columns[4],yy,16,white,0,2,source:history);
+                Reading("p3."+item.Pid,Rate(item.WriteBps),l+dw*columns[5],yy,16,white,0,2,source:history);
             }
             if(count==0)Text(data.now.procs.Count>0?"No matching processes":"Waiting for process data",x+w/2,body+room/2,18,dim,1,1);
             if(full){
                 float yy=y+h-27;
-                Text("Rows "+(matches==0?0:offset+1)+" to "+(offset+count)+" of "+matches+"      ·      Scroll or use Page Up and Page Down",l,yy,15,dim);
+                Reading("rows","Rows "+(matches==0?0:offset+1)+" to "+(offset+count)+" of "+matches+"      ·      Scroll or use Page Up and Page Down",l,yy,15,dim);
                 Text("Previous",r-120,yy,16,offset>0?blue:soft,1,2);
                 Text("Next",r-12,yy,16,offset+count<matches?blue:soft,1,2);
                 Bind("prev",r-207,yy-20,100,40); Bind("next",r-85,yy-20,90,40);

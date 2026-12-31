@@ -2,7 +2,7 @@
 
 Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**2.0.0 RC 2** includes native apps for Windows x64 and Mac computers with Apple silicon. Both use local system counters. The two systems measure resources differently.
+**2.0.0 RC 4** includes native apps for Windows x64 and Mac computers with Apple silicon. Both use local system counters. The two systems measure resources differently.
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ No account, network service, installer, scheduled task or additional monitoring 
 * Drag the Windows title bar, the Billy logo or a blank part of the header. Double click the title bar to maximize or restore. Drag a border to resize.
 * On Windows 11, hover over the maximize button or use `Win+Z` for [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) when enabled. Narrow windows show a compact view. Widen the window to see the full dashboard again.
 * Select **Pin on top** or press `P`. The button reads **Pinned** while the window stays above ordinary windows. Repeat to unpin. The same command is in the `Alt+Space` menu. Pinning to the Windows taskbar is a separate command in the taskbar's context menu.
+* Turn on **Remember position** to reopen Billy in the same place. If that display is still waking up, Billy opens on an available display and checks for the saved position for 90 seconds. It checks again when Windows reports a display change. Moving or resizing the window yourself takes priority.
 * On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Monitor menu. See [Mac controls and measurements](macOS/README.md).
 
 ## Catch a spike
@@ -54,13 +55,13 @@ Open the sliders in the top right or press `Ctrl+,`. Choose System, Light or Dar
 | `Tab`, `Shift+Tab` and `Enter` | Move between controls and activate the selected control |
 | `Esc` | Leave search, close a dialog or return to the overview |
 
-Each curve passes through the measured points, rounds off at peaks and valleys and stops at missing readings. Smooth motion reveals the latest segment over one sampling interval. The large numbers update as soon as the sample arrives. Hover over a main chart or pause to inspect a reading. Choose Steps for immediate updates. Windows animation preferences also apply. Very large windows use stepped updates to limit drawing memory.
+Each curve passes through the measured points, rounds off at peaks and valleys and stops at missing readings. Smooth motion reveals the latest segment over one sampling interval. Changed digits fade into place over 380 milliseconds. Unchanged digits stay steady. Hover over a main chart or pause to inspect a reading. Choose Steps for immediate updates. Windows animation preferences also apply. Very large windows use stepped updates to limit drawing memory.
 
 ## Windows privacy and removal
 
 History stays in memory. Billy saves display choices in `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Masking affects what you see. It does not prevent the local process reader from obtaining names. Hardware models and measurements remain visible. Close text snapshots before sharing.
 
-To remove Billy, close it, delete the portable folder, and delete the preferences file if you want to clear your choices. There is no automatic startup or updater.
+Billy creates no startup entries and has no automatic updater. To open it at sign in, add a shortcut to the executable in your Windows Startup folder. To remove Billy, close it, delete any shortcut you added, delete the portable folder and delete the preferences file if you want to clear your choices.
 
 ## Build and test on Windows
 

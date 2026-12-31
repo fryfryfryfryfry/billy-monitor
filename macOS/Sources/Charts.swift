@@ -10,6 +10,7 @@ struct Graph: View {
     let inspect: ((Date) -> Void)?
     let runs: [[Trace.Point]]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.liveClock) private var clock
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(_ history: [Sample], seconds: Int, domain: Double, color: Color, animate: Bool,
@@ -25,10 +26,10 @@ struct Graph: View {
     }
 
     var body: some View {
-        let moving = animate && !reduceMotion && samples.count > 1
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !moving)) { frame in
-            let window = PlotWindow(samples: samples, seconds: seconds, frame: frame.date, moving: moving)
-            canvas(window)
+        let moving = animate && !reduceMotion && samples.count > 1 && clock != nil
+        let frame = moving ? clock?.tick.date ?? Date() : Date()
+        let window = PlotWindow(samples: samples, seconds: seconds, frame: frame, moving: moving)
+        canvas(window)
                 .overlay {
                     if let inspect {
                         GeometryReader { geo in
@@ -41,8 +42,7 @@ struct Graph: View {
                         }
                     }
                 }
-        }
-        .accessibilityHidden(true)
+                .accessibilityHidden(true)
     }
 
     private func canvas(_ window: PlotWindow) -> some View {

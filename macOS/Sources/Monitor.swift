@@ -1,25 +1,64 @@
 import SwiftUI
 import AppKit
+import QuartzCore
 
 // Set the level on this document window. Settings, alerts, and windows owned by
 // other applications keep their original behavior.
 struct WindowLevel: NSViewRepresentable {
     var pinned: Bool
+    var clock: FrameClock?
     final class Anchor: NSView {
         var pinned = false { didSet { apply() } }
-        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); apply() }
+        var clock: FrameClock? { didSet { if clock !== oldValue { bind() } } }
+        private(set) var link: CADisplayLink?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+            if let window {
+                NotificationCenter.default.addObserver(self, selector: #selector(setRate),
+                    name: NSWindow.didChangeScreenNotification, object: window)
+            }
+            apply()
+            bind()
+        }
+        private func bind() {
+            link?.invalidate()
+            link = nil
+            guard window != nil, let clock else { return }
+            let source = displayLink(target: clock, selector: #selector(FrameClock.step(_:)))
+            link = source
+            setRate()
+            source.add(to: .main, forMode: .common)
+        }
+        @objc private func setRate() {
+            guard let link else { return }
+            guard let screen = window?.screen, screen.maximumFramesPerSecond > 0 else {
+                link.preferredFrameRateRange = .default
+                return
+            }
+            let hz = Float(screen.maximumFramesPerSecond)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, hz), maximum: hz, preferred: hz)
+        }
+        deinit { link?.invalidate() }
         private func apply() {
             let level: NSWindow.Level = pinned ? .floating : .normal
             if let window, window.level != level { window.level = level }
         }
     }
     func makeNSView(context: Context) -> Anchor { Anchor() }
-    func updateNSView(_ view: Anchor, context: Context) { view.pinned = pinned }
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.pinned = pinned
+        view.clock = clock
+    }
+    static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.clock = nil }
 }
 
 struct Monitor: View {
     @ObservedObject var model: Dashboard
+    @ViewState private var clock = FrameClock()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
+        let live = clock.active(moving: model.animation, reduceMotion: reduceMotion, samples: model.history.count)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image("Marble").resizable().scaledToFit().frame(width: 38, height: 38)
@@ -45,10 +84,10 @@ struct Monitor: View {
             }
             Divider()
             HStack {
-                Text("\(model.rows.count) readable processes")
+                Readout("\(model.rows.count) readable processes", alignment: .leading)
                 Spacer()
                 if model.privateMode { Label("Private", systemImage: "eye.slash") }
-                Text("Sampled " + Format.time(model.last?.time)).monospacedDigit()
+                Readout("Sampled " + Format.time(model.last?.time))
             }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
         }
         .toolbar {
@@ -64,7 +103,8 @@ struct Monitor: View {
                 } label: { Label("Display", systemImage: "slider.horizontal.3") }.help("Display options")
             }
         }
-        .background(WindowLevel(pinned: model.pinned))
+        .environment(\.liveClock, live)
+        .background(WindowLevel(pinned: model.pinned, clock: live))
         .frame(minWidth: 850, minHeight: 545)
         .preferredColorScheme(model.theme.scheme)
         .onChange(of: model.privateMode) { _, hidden in if hidden { model.search = "" } }

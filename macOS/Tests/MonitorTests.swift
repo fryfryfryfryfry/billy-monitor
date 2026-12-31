@@ -6,7 +6,10 @@ import AppKit
 enum MonitorTests {
     static var checks = 0
     static func check(_ ok: Bool, _ detail: String) {
-        precondition(ok, detail)
+        guard ok else {
+            print("Monitor test failed: " + detail)
+            exit(1)
+        }
         checks += 1
     }
 
@@ -130,6 +133,9 @@ enum MonitorTests {
             check(!window.isVisible && window.level == .floating, "Floating window level")
             anchor.pinned = false
             check(!window.isVisible && window.level == .normal, "Restored window level")
+            windowChecks(window, anchor)
+            renderChecks(model)
+            hostedChecks(window, model)
             for (name, theme, width) in [("light", ColorScheme.light, 850.0), ("dark", .dark, 1050.0)] {
                 let panels = Panels(model: model).padding(16).frame(width: width)
                     .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, theme)
@@ -146,6 +152,7 @@ enum MonitorTests {
 
     static func main() async throws {
         curves()
+        displayLogic()
         meters()
         try panels()
         let sampler = Sampler()

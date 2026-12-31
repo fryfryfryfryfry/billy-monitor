@@ -50,9 +50,10 @@ namespace Billy
             }
         }
 
-        public static Preferences Load() { return Load(AppFolder()); }
-        public bool Save() { return Save(AppFolder()); }
-        public bool Reset() { return Reset(AppFolder()); }
+        internal static readonly bool SessionOnly = Array.IndexOf(Environment.GetCommandLineArgs(), "--no-settings") > 0;
+        public static Preferences Load() { return SessionOnly ? new Preferences() : Load(AppFolder()); }
+        public bool Save() { return SessionOnly || Save(AppFolder()); }
+        public bool Reset() { return SessionOnly || Reset(AppFolder()); }
 
         // Reject links at the app directory and file. Treat missing paths as
         // normal on first use, while leaving permission errors to the caller.

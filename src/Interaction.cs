@@ -168,7 +168,7 @@ namespace Billy {
                 "F2     Text snapshot       Tab and Enter     Select and activate\r\n"+
                 "Left and Right     Step in Timeline       End     Go live\r\n"+
                 "Page Up and Page Down     More processes or CPU cores\r\n\r\n"+
-                "The sweep reveals the last real segment over one interval. Pause to see exact points. A dash means a reading is unavailable. Your setting determines which samples show High. The top process is one clue. Other processes can contribute.\r\n\r\n"+
+                "New values fade in as the chart sweeps over one interval. Pause to see exact points. A dash means a reading is unavailable. Your setting determines which samples show High. The top process is one clue. Other processes can contribute.\r\n\r\n"+
                 "Only display preferences are saved. CPU temperature needs an existing compatible HWiNFO feed. GPU telemetry depends on the driver. Windows I/O includes devices and files.\r\n\r\n"+
                 reader.ReadToEnd().Replace("\r\n","\n").Replace("\n","\r\n");
             }

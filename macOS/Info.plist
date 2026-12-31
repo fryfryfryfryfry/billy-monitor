@@ -10,8 +10,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Billy.icns</string>
     <key>CFBundleShortVersionString</key><string>2.0.0</string>
-    <key>CFBundleVersion</key><string>2.0.0fc2</string>
-    <key>BillyRelease</key><string>2.0.0-rc.2</string>
+    <key>CFBundleVersion</key><string>2.0.0fc4</string>
+    <key>BillyRelease</key><string>2.0.0-rc.4</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>

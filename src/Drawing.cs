@@ -167,15 +167,24 @@ namespace Billy {
             }
             g.Restore(saved);
         }
-        void Rail(float x,float y,float w,double ratio,Color color,float height=9,int segments=46){
+        void Rail(int key,float x,float y,float w,double ratio,Color color,float height=9,int segments=46){
             double r=double.IsNaN(ratio)?0:Math.Min(1,Math.Max(0,ratio));
+            if(tracking)bars[key]=double.IsNaN(ratio)?double.NaN:r;
+            double old=collecting&&!highContrast&&!double.IsNaN(priorBars[key])&&!double.IsNaN(ratio)?priorBars[key]:r;
             float step=w/segments;
             for(int j=0;j<segments;j++){
                 float part=(float)Math.Min(1,Math.Max(0,r*segments-j));
                 float bw=step-2;
                 Box(x+step*j,y,bw,height,1.6f,track);
-                if(part>0)Box(x+step*j,y,bw*part,height,1.6f,A(color,180+75*j/segments));
+                if(part>0&&(old==r||j+1<=old*segments&&part==1))Box(x+step*j,y,bw*part,height,1.6f,A(color,180+75*j/segments));
             }
+            if(old==r)return;
+            int first=(int)(Math.Min(old,r)*segments);
+            traces.Add(t=>{
+                double edge=(old+(r-old)*FadeWeight(t*prefs.Interval*1000))*segments;
+                for(int j=first;j<segments&&j<edge;j++)
+                    Box(x+step*j,y,(step-2)*(float)Math.Min(1,edge-j),height,1.6f,A(color,180+75*j/segments));
+            });
         }
     }
 }

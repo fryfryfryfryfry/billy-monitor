@@ -4,7 +4,45 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Billy {
+    // A secondary display may still be waking up when Windows signs in.
+    // Show a reachable window immediately. Remember the requested rectangle
+    // separately so a temporary fallback never overwrites a saved position.
+    internal sealed class DisplayPlacement {
+        internal Rectangle Target {get;private set;}
+        Rectangle fallback;
+        internal bool Pending {get{return !Target.IsEmpty;}}
+        internal void Begin(Rectangle requested,Rectangle actual){
+            Target=requested==actual?Rectangle.Empty:requested;
+            fallback=actual;
+        }
+        internal void Cancel(){Target=Rectangle.Empty;}
+        internal bool Retry(Rectangle actual,long elapsed,bool normal,bool displayChanged){
+            if(!normal||(!displayChanged&&actual!=fallback))Cancel();
+            return Pending&&(displayChanged||elapsed<90000);
+        }
+        internal Rectangle ToSave(Rectangle actual){return Pending?Target:actual;}
+    }
+
     internal sealed partial class MonitorForm {
+        readonly DisplayPlacement placement=new DisplayPlacement();
+        void RestoreDisplay(bool displayChanged){
+            if(!placement.Pending)return;
+            if(!prefs.Remember||!Visible){placement.Cancel();return;}
+            if(!placement.Retry(Bounds,ticks.ElapsedMilliseconds,WindowState==FormWindowState.Normal,displayChanged))return;
+            Rectangle desired=placement.Target;
+            var area=Screen.FromRectangle(desired).WorkingArea;
+            if(!area.Contains(desired)&&!displayChanged)return;
+            Place(desired);
+            placement.Begin(desired,Bounds);
+        }
+        protected override void OnResizeBegin(EventArgs e){
+            if(initialized)placement.Cancel();
+            base.OnResizeBegin(e);
+        }
+        protected override void OnResizeEnd(EventArgs e){
+            base.OnResizeEnd(e);
+            if(initialized&&!closing&&prefs.Remember&&WindowState==FormWindowState.Normal)Save();
+        }
         // The shell must be able to fit this window into a narrow Snap zone.
         // A small viewport changes the layout, not the user's saved view.
         internal static readonly Size SmallestWindow=new Size(330,300);
@@ -42,6 +80,7 @@ namespace Billy {
         }
         void Compact(bool small){
             if(ui.compact==small)return;
+            placement.Cancel();
             if(WindowState!=FormWindowState.Normal)WindowState=FormWindowState.Normal;
             Rectangle area=Screen.FromControl(this).WorkingArea;
             if(small)expanded=Bounds;
@@ -114,8 +153,14 @@ namespace Billy {
                 if(ui.HeaderDrag(p))m.Result=(IntPtr)HtCaption;
             }else if(m.Msg==WmSettingChange||m.Msg==WmThemeChanged){
                 RefreshPalette();
-            }else if(m.Msg==WmDisplayChange && WindowState==FormWindowState.Normal){
-                Place(Bounds);
+            }else if(m.Msg==WmDisplayChange){
+                if(placement.Pending)RestoreDisplay(true);
+                else if(WindowState==FormWindowState.Normal){
+                    Rectangle prior=Bounds;
+                    Place(prior);
+                    if(prefs.Remember)placement.Begin(prior,Bounds);
+                }
+                UpdateDisplay(true);
             }else if(m.Msg==WmDpiChanged && m.LParam!=IntPtr.Zero){
                 // Use the suggested outer bounds to keep the drag anchored to the cursor.
                 if(WindowState==FormWindowState.Normal) {

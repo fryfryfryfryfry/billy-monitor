@@ -14,16 +14,19 @@ using System.IO;
 [assembly: AssemblyDescription("Local resource monitor for Windows")]
 [assembly: AssemblyCompany("200 IQ, LLC")]
 [assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.2")]
-[assembly: AssemblyInformationalVersion("2.0.0-rc.2")]
+[assembly: AssemblyFileVersion("2.0.0.4")]
+[assembly: AssemblyInformationalVersion("2.0.0-rc.4")]
 
 namespace Billy {
     internal sealed partial class MonitorForm:Form {
         readonly Dashboard ui=new Dashboard();
         Preferences prefs {get{return ui.prefs;}}
         readonly AutoResetEvent wake=new AutoResetEvent(false);
-        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=15};
+        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=250};
         readonly ToolTip tip=new ToolTip{InitialDelay=550,ReshowDelay=200,AutoPopDelay=4200};
+        FrameClock frames;
+        string display="";
+        bool terminal,frameInvalidated;
         Thread worker;
         volatile bool closing,paused,includeGpu;
         volatile int revision,interval;
@@ -51,7 +54,32 @@ namespace Billy {
             if(IsHandleCreated)ApplyCaptionTheme(this);
             Redraw();
         }
-        void Redraw(){ui.dirty=true;Invalidate();}
+        void Redraw(){ui.dirty=true;Invalidate();SyncFrames(false);}
+        bool AnimationActive(){
+            return !closing&&IsHandleCreated&&Visible&&Enabled&&WindowState!=FormWindowState.Minimized
+                &&(long)ClientSize.Width*ClientSize.Height<=16588800&&ui.NeedsFrame;
+        }
+        void SyncFrames(bool reset){
+            if(frames==null||closing)return;
+            bool active=AnimationActive();
+            frames.Select(active?display:null,terminal,reset);
+            if(!active&&frameInvalidated){
+                frameInvalidated=false;frames.Painted();
+            }
+        }
+        void UpdateDisplay(bool reset){
+            if(frames==null||closing||!IsHandleCreated||WindowState==FormWindowState.Minimized)return;
+            display=Screen.FromHandle(Handle).DeviceName;
+            terminal=SystemInformation.TerminalServerSession;
+            SyncFrames(reset);
+        }
+        void RequestFrame(){
+            if(closing)return;
+            if(!AnimationActive()){
+                SyncFrames(false);frames.Painted();return;
+            }
+            frameInvalidated=true;Invalidate();
+        }
         internal MonitorForm(){
             ui.prefs=Preferences.Load();
             ui.compact=prefs.Compact;ui.pinned=prefs.Pinned;
@@ -65,6 +93,7 @@ namespace Billy {
             SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.ResizeRedraw,true);
             StartPosition=FormStartPosition.Manual;
             RefreshPalette();Place(prefs.Remember?prefs.Bounds:Rectangle.Empty);
+            if(prefs.Remember)placement.Begin(prefs.Bounds,Bounds);
             TopMost=ui.pinned;
             timer.Tick+=Tick;
             initialized=true;
@@ -73,17 +102,20 @@ namespace Billy {
         void Tick(object sender,EventArgs e){
             if(ticks.ElapsedMilliseconds>=nextCheck){
                 nextCheck=ticks.ElapsedMilliseconds+800;
+                RestoreDisplay(false);
                 bool light=prefs.Theme==1||(prefs.Theme==0&&SystemLight());
                 if(ui.light!=light||SystemInformation.HighContrast!=ui.highContrast||ui.allowMotion!=AnimationsEnabled()) RefreshPalette();
                 if(lastState!=ui.State){lastState=ui.State;Redraw();}
             }
-            bool animate=WindowState!=FormWindowState.Minimized && ui.NeedsFrame&&((long)Width*Height<=16588800);
-            int target=animate?15:250;
-            if(timer.Interval!=target)timer.Interval=target;
-            if(animate)Invalidate();
+            if(terminal!=SystemInformation.TerminalServerSession)UpdateDisplay(true);
+            SyncFrames(false);
+            frames.CheckWait();
         }
         protected override void OnShown(EventArgs e){
-            base.OnShown(e);timer.Start();
+            base.OnShown(e);
+            MethodInvoker request=RequestFrame;
+            frames=new FrameClock(delegate{BeginInvoke(request);});
+            UpdateDisplay(true);timer.Start();
             worker=new Thread(ReadLoop){IsBackground=true,Name="Local system counters"};
             worker.Start();
         }
@@ -103,7 +135,7 @@ namespace Billy {
                                     Interlocked.Exchange(ref posted,0);
                                     if(closing||paused||epoch!=revision)return;
                                     ui.Accept(sample);
-                                    if(WindowState!=FormWindowState.Minimized){timer.Interval=15;Invalidate();}
+                                    if(WindowState!=FormWindowState.Minimized){Invalidate();SyncFrames(false);}
                                 });
                             }
                             due+=interval*1000;
@@ -124,7 +156,7 @@ namespace Billy {
             ui.paused=paused=!paused;revision++;wake.Set();Redraw();
         }
         void Save(){
-            if(prefs.Remember && WindowState==FormWindowState.Normal)prefs.Bounds=Bounds;
+            if(prefs.Remember && WindowState==FormWindowState.Normal)prefs.Bounds=placement.ToSave(Bounds);
             else if(!prefs.Remember)prefs.Bounds=Rectangle.Empty;
             ui.saveFailed=!prefs.Save();
         }
@@ -135,17 +167,33 @@ namespace Billy {
         }
         protected override void OnFormClosed(FormClosedEventArgs e){
             closing=true;wake.Set();timer.Stop();timer.Dispose();
+            if(frames!=null)frames.Dispose();
             Save();
             if(worker==null||worker.Join(600))wake.Dispose();
             tip.Dispose();ui.Dispose();base.OnFormClosed(e);
         }
         protected override void OnPaint(PaintEventArgs e){
-            if(!closing)ui.PaintFrame(e.Graphics,ClientSize.Width,ClientSize.Height,ui.Progress);
+            if(closing)return;
+            try{ui.PaintFrame(e.Graphics,ClientSize.Width,ClientSize.Height,ui.Progress);}
+            finally{
+                SyncFrames(false);
+                if(frameInvalidated){frameInvalidated=false;frames.Painted();}
+            }
         }
         protected override void OnPaintBackground(PaintEventArgs e){}
+        protected override void OnMove(EventArgs e){
+            base.OnMove(e);UpdateDisplay(false);
+        }
+        protected override void OnVisibleChanged(EventArgs e){
+            base.OnVisibleChanged(e);SyncFrames(false);
+        }
+        protected override void OnEnabledChanged(EventArgs e){
+            base.OnEnabledChanged(e);SyncFrames(false);
+        }
         protected override void OnResize(EventArgs e){
             base.OnResize(e);
             if(initialized&&!closing)UpdateLayoutMode();
+            if(WindowState==FormWindowState.Minimized)SyncFrames(false);else UpdateDisplay(false);
         }
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll")]

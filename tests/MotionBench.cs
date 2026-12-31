@@ -171,10 +171,15 @@ internal static class MotionBench {
         using(var b=Surface(w,h))
         using(var g=Graphics.FromImage(b))
         using(var process=Process.GetCurrentProcess()){
-            var prior=CopyHistory(d.data);
             var wall=new double[frames];var cycles=new double[frames];
             var rebuild=new double[6];
+            // Paint the preceding sample first so a real set of changing
+            // glyphs participates in both the rebuild and the timed sweep.
+            Draw(d,g,w,h,1);
+            d.Accept(Sample(d.data.cpu.Count,d.data.now.time.AddSeconds(1)));
+            var prior=CopyHistory(d.data);
             Draw(d,g,w,h,0);Draw(d,g,w,h,.02f);
+            if(d.Fades<1)throw new InvalidOperationException("Expected a live reading transition in "+view);
             for(int i=0;i<rebuild.Length;i++){
                 d.dirty=true;
                 long t=Stopwatch.GetTimestamp();Draw(d,g,w,h,0);
@@ -193,7 +198,7 @@ internal static class MotionBench {
             var end=Pixels(b,new Rectangle(0,0,w,h));
             Draw(d,g,w,h,0);
             Check(view+" motion "+d.prefs.History,Diff(end,Pixels(b,new Rectangle(0,0,w,h)))>0);
-            profiles.Add(new { view, samples=d.data.cpu.Count, frames, wallMsP50=Round(P(wall,.5)),
+            profiles.Add(new { view, samples=d.data.cpu.Count, frames, fadingLabels=d.Fades, wallMsP50=Round(P(wall,.5)),
                 wallMsP95=Round(P(wall,.95)),wallMsMax=Round(wall.Max()),over16ms=wall.Count(v=>v>16.667),
                 processCpuMsMean=Round(cpuMs/frames),threadMCyclesP50=Round(P(cycles,.5)),
                 threadMCyclesP95=Round(P(cycles,.95)),rebuildMsP50=Round(P(rebuild,.5)) });
@@ -207,8 +212,8 @@ internal static class MotionBench {
             Continuity(seconds,seconds);
             Continuity(seconds,seconds+2);
             Continuity(seconds,63,true);
-            using(var d=Filled(seconds,seconds))
-                foreach(int page in new[]{0,1,2,3,5})Profile(d,page,frames);
+            foreach(int page in new[]{0,1,2,3,5})
+                using(var d=Filled(seconds,seconds-1))Profile(d,page,frames);
         }
         var result=new { width=W,height=H,dpi=96,threads=Threads,processes=Processes,checks,failures,boundaries,profiles };
         Console.WriteLine(new JavaScriptSerializer().Serialize(result));

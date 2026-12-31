@@ -36,6 +36,26 @@ internal static class WindowTests {
     }
     [STAThread]
     public static int Main(){
+        var restore=new DisplayPlacement();
+        var desired=new Rectangle(2910,112,1430,1015);
+        var temporary=MonitorForm.Within(desired,new Rectangle(0,0,1920,1040),MonitorForm.SmallestWindow);
+        restore.Begin(desired,temporary);
+        Check(restore.Pending&&restore.Retry(temporary,5000,true,false),"Delayed display during sign in");
+        Check(restore.ToSave(temporary)==desired,"Keep original placement on temporary display");
+        Check(!restore.Retry(temporary,90000,true,false),"Stop periodic checks after 90 seconds");
+        Check(restore.Retry(temporary,125000,true,true),"Later display change can restore the target");
+        restore.Begin(desired,desired);
+        Check(!restore.Pending&&restore.ToSave(desired)==desired,"Exact saved position");
+        restore.Begin(desired,temporary);
+        var moved=temporary;moved.Offset(-10,0);
+        Check(!restore.Retry(moved,500,true,false)&&restore.ToSave(moved)==moved,"Manual movement takes priority");
+        restore.Begin(desired,temporary);
+        Check(!restore.Retry(temporary,1200,false,true)&&!restore.Pending,"Maximize or minimize cancels restore");
+        restore.Begin(desired,temporary);
+        restore.Cancel();
+        Check(!restore.Retry(temporary,600,true,true),"Do not fight a drag or compact toggle");
+        restore.Begin(Rectangle.Empty,temporary);
+        Check(!restore.Pending,"New profile uses default placement");
         Check(MonitorForm.SmallestWindow.Width<=330,"Narrow Snap zones");
         Check(MonitorForm.UseCompact(new Size(500,1000),false),"Narrow layout");
         Check(MonitorForm.UseCompact(new Size(1800,470),false),"Short layout");

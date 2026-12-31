@@ -4,6 +4,10 @@ For Apple silicon, see [Mac measurements](../macOS/README.md).
 
 ## Sampling and history
 
+In Smooth mode, a display thread waits for the [vertical blanking interval](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/nf-d3dkmthk-d3dkmtwaitforverticalblankevent) on the current monitor. When unavailable, Billy tries [Windows desktop composition](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmflush) and then a timed wait. Only one frame request can be outstanding. If painting falls behind, the next frame follows elapsed time. The app never changes the monitor refresh setting.
+
+Only changed readings blend between old and new glyphs. A shared stroke keeps its full opacity. After 380 milliseconds the new value is fully visible. Missing readings, high contrast text, paused values and text snapshots update immediately. A change of units, view or masking clears the transition. Moving to a different process never blends another process's data into its row.
+
 The sampler runs on a background thread. Choose one, two or five seconds. Rendering follows a separate elapsed time clock. A smooth chart travels from the previous reading to the latest over a single interval. The endpoint can trail the number by up to that interval. Pause, hover over a main chart or switch to Steps for measured points. The app creates no intermediate observations. Quick events between samples can be missed.
 
 The lines use cubic Bézier curves. Each segment stays within the range of its two readings. At a turn the tangent becomes horizontal, so the peak or valley is still at the sample that produced it. A gap ends the curve. The moving marker, the filled area and the stroke follow the same path. Dense charts retain the low and high values in each pixel column. Averages, peak selection and the process at a given time all come from the original measurements.
