@@ -13,9 +13,9 @@ using System.IO;
 [assembly:AssemblyProduct("Billy Monitor")]
 [assembly:AssemblyDescription("Local resource monitor for Windows")]
 [assembly:AssemblyCompany("200 IQ, LLC")]
-[assembly:AssemblyVersion("2.1.0.0")]
-[assembly:AssemblyFileVersion("2.1.0.0")]
-[assembly:AssemblyInformationalVersion("2.1.0")]
+[assembly:AssemblyVersion("2.2.0.0")]
+[assembly:AssemblyFileVersion("2.2.0.0")]
+[assembly:AssemblyInformationalVersion("2.2.0")]
 
 namespace Billy
 {
@@ -139,7 +139,8 @@ namespace Billy
             includeGpu = prefs.ShowGpu;
             Text = Preferences.Preview ? "Billy Monitor · Motion preview" : "Billy Monitor";
             AccessibleName = Text;
-            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            // The title bar shows the small icon, the taskbar and Alt-Tab the big one, each drawn at its own size.
+            Icon = ui.WindowIcon(SystemInformation.SmallIconSize.Width, SystemInformation.IconSize.Width);
             AutoScaleMode = AutoScaleMode.None;
             KeyPreview = true;
             // Leave the frame, caption buttons, system menu and Snap to Windows.

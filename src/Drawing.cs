@@ -94,15 +94,7 @@ namespace Billy
         public Dashboard()
         {
             Palette(false, false);
-            orb = new Bitmap(192, 192, PixelFormat.Format32bppPArgb);
-            using (Graphics gg = Graphics.FromImage(orb))
-            {
-                gg.SmoothingMode = SmoothingMode.AntiAlias;
-                gg.ScaleTransform(3, 3);
-                g = gg;
-                Marble();
-                g = null;
-            }
+            orb = Emblem(192);
         }
         public void Dispose()
         {
@@ -117,25 +109,80 @@ namespace Billy
                 f.Dispose();
             orb.Dispose();
         }
+        static readonly int[] iconSizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
         public void SaveIcon(System.IO.Stream stream)
         {
-            using (var png = new System.IO.MemoryStream())
+            SaveIcon(stream, iconSizes);
+        }
+        // The window's icon holds the emblem drawn at both sizes Windows shows, so neither is the other scaled.
+        internal Icon WindowIcon(int small, int big)
+        {
+            using (var ico = new System.IO.MemoryStream())
             {
-                orb.Save(png, ImageFormat.Png);
-                var w = new System.IO.BinaryWriter(stream);
-                w.Write((short)0);
-                w.Write((short)1);
-                w.Write((short)1);
-                w.Write((byte)192);
-                w.Write((byte)192);
+                SaveIcon(ico, new[] { small, big });
+                ico.Position = 0;
+                return new Icon(ico, big, big);
+            }
+        }
+        void SaveIcon(System.IO.Stream stream, int[] sizes)
+        {
+            byte[][] images = sizes.Select(IconImage).ToArray();
+            var w = new System.IO.BinaryWriter(stream);
+            w.Write((short)0);
+            w.Write((short)1);
+            w.Write((short)images.Length);
+            int offset = 6 + 16 * images.Length;
+            for (int i = 0; i < images.Length; i++)
+            {
+                // A size byte holds 0 for 256 pixels, which is what the cast leaves.
+                w.Write((byte)sizes[i]);
+                w.Write((byte)sizes[i]);
                 w.Write((short)0);
                 w.Write((short)1);
                 w.Write((short)32);
-                w.Write((int)png.Length);
-                w.Write((int)22);
-                w.Write(png.ToArray());
-                w.Flush();
+                w.Write(images[i].Length);
+                w.Write(offset);
+                offset += images[i].Length;
             }
+            foreach (byte[] image in images)
+                w.Write(image);
+            w.Flush();
+        }
+        byte[] IconImage(int size)
+        {
+            using (Bitmap emblem = Emblem(size))
+            using (var bytes = new System.IO.MemoryStream())
+            {
+                if (size < 256)
+                    WriteIconBitmap(bytes, emblem);
+                else
+                    emblem.Save(bytes, ImageFormat.Png);
+                return bytes.ToArray();
+            }
+        }
+        // Below 256 pixels Windows expects a bitmap: colour rows from the bottom up, then a mask of clear pixels.
+        static void WriteIconBitmap(System.IO.Stream stream, Bitmap emblem)
+        {
+            int size = emblem.Width;
+            var w = new System.IO.BinaryWriter(stream);
+            w.Write(40);
+            w.Write(size);
+            w.Write(size * 2);
+            w.Write((short)1);
+            w.Write((short)32);
+            w.Write(new byte[24]);
+            for (int y = size - 1; y >= 0; y--)
+                for (int x = 0; x < size; x++)
+                    w.Write(emblem.GetPixel(x, y).ToArgb());
+            for (int y = size - 1; y >= 0; y--)
+            {
+                var clear = new byte[(size + 31) / 32 * 4];
+                for (int x = 0; x < size; x++)
+                    if (emblem.GetPixel(x, y).A == 0)
+                        clear[x / 8] |= (byte)(128 >> x % 8);
+                w.Write(clear);
+            }
+            w.Flush();
         }
         Font F(float sz, int wt = 0)
         {
@@ -243,47 +290,101 @@ namespace Billy
                 g.DrawLines(pen, pts);
             }
         }
-        void Marble()
+        // The emblem keeps its own colours, so no theme or palette can recolour the brand.
+        static readonly Color brandMint = C(0x59e5bd), brandWhite = C(0xf2f7ff), brandBlue = C(0x61d2ff),
+                              brandInk = C(0x06122a);
+        static readonly float[] pulse = { 3,  34, 17,    34, 20.5f, 30, 24, 34, 27, 34, 31, 17,
+                                          36, 47, 39.5f, 34, 43,    34, 46, 31, 49, 34, 61, 34 };
+        // The ring of dots turns to noise at this size and below.
+        const int SmallEmblem = 24;
+        internal Bitmap Emblem(int size)
         {
-            using (var path = new GraphicsPath())
+            bool small = size <= SmallEmblem;
+            var bitmap = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
+            using (Graphics canvas = Graphics.FromImage(bitmap))
             {
-                path.AddEllipse(10, 10, 44, 44);
-                using (var brush = new PathGradientBrush(path))
-                {
-                    brush.CenterPoint = new PointF(22, 18);
-                    brush.CenterColor = white;
-                    brush.SurroundColors = new[] { purple };
-                    brush.InterpolationColors =
-                        new ColorBlend(6) { Colors = new[] { C(0xaca0ff), C(0x4636a7), C(0x1b49a4), C(0x00bdd5),
-                                               C(0x9ff6ff), Color.White },
-                            Positions = new[] { 0f, .08f, .35f, .68f, .92f, 1f } };
-                    g.FillPath(brush, path);
-                }
-                var s = g.Save();
-                g.SetClip(path);
-                g.TranslateTransform(32, 32);
-                g.RotateTransform(-32);
-                for (int i = 0; i < 6; i++)
-                    using (var p = new Pen(A(i < 3 ? mint : white, 210 - i * 25), 1.1f))
-                        g.DrawBezier(p, -26, -12 + i * 3, -14, 19 + i * 3, 13, -22 + i * 3, 26, 7 + i * 3);
-                g.Restore(s);
+                canvas.SmoothingMode = SmoothingMode.AntiAlias;
+                canvas.PixelOffsetMode = PixelOffsetMode.Half;
+                // A small emblem shows the middle 51.2 of the 64 units, so the sphere fills more of it.
+                float unit = size / (small ? 51.2f : 64f);
+                canvas.TranslateTransform(size / 2f, size / 2f);
+                canvas.ScaleTransform(unit, unit);
+                canvas.TranslateTransform(-32, -32);
+                g = canvas;
+                Marble(small, small ? 1.2f / unit : 2.3f);
+                g = null;
             }
-            Ring(32, 32, 22, A(blue, 175), 1);
-            var m = g.Save();
+            return bitmap;
+        }
+        // A small emblem trades the waves and the gauge for a larger sphere and a pulse 1.2 pixels wide.
+        void Marble(bool small, float weight)
+        {
+            using (var sphere = new GraphicsPath())
+            {
+                sphere.AddEllipse(10, 10, 44, 44);
+                Sphere(sphere);
+                if (!small)
+                    Waves(sphere);
+                Ring(32, 32, 22, A(brandBlue, 175), 1);
+                Dot(23, 18, 2.4f, A(brandWhite, 208));
+                if (!small)
+                    Gauge();
+                Pulse(sphere, weight);
+            }
+        }
+        void Sphere(GraphicsPath sphere)
+        {
+            using (var brush = new PathGradientBrush(sphere))
+            {
+                brush.CenterPoint = new PointF(22, 18);
+                brush.InterpolationColors =
+                    new ColorBlend(6) { Colors = new[] { C(0xaca0ff), C(0x4636a7), C(0x1b49a4), C(0x00bdd5),
+                                           C(0x9ff6ff), Color.White },
+                        Positions = new[] { 0f, .08f, .35f, .68f, .92f, 1f } };
+                g.FillPath(brush, sphere);
+            }
+        }
+        void Waves(GraphicsPath sphere)
+        {
+            var saved = g.Save();
+            g.SetClip(sphere);
             g.TranslateTransform(32, 32);
-            g.RotateTransform(-31);
-            using (var pen = new Pen(A(white, 190), 1.1f)) g.DrawArc(pen, -32, -11, 64, 22, -28, 236);
-            g.Restore(m);
+            g.RotateTransform(-32);
+            for (int i = 0; i < 4; i++)
+                using (var pen = new Pen(A(i < 3 ? brandMint : brandWhite, 210 - i * 25), 1.1f))
+                    g.DrawBezier(pen, -26, -12 + i * 3, -14, 19 + i * 3, 13, -22 + i * 3, 26, 7 + i * 3);
+            g.Restore(saved);
+        }
+        // Fourteen dots make a gauge: ten lit and four unlit, the large one where the pulse ends.
+        void Gauge()
+        {
             for (int i = 0; i < 14; i++)
             {
-                double a = i * 2 * Math.PI / 14;
-                Dot(32 + 28.7f * (float)Math.Cos(a), 32 + 28.7f * (float)Math.Sin(a),
-                    i == 6 || i == 13 ? 2.5f : 1.3f,
-                    i % 4 == 0       ? mint
-                        : i % 3 == 0 ? purple
-                                     : blue);
+                double angle = i * 2 * Math.PI / 14;
+                Dot(32 + 28.7f * (float)Math.Cos(angle), 32 + 28.7f * (float)Math.Sin(angle), i == 0 ? 2.5f : 1.5f,
+                    i == 0 || i > 4 ? brandMint : A(brandBlue, 71));
             }
-            Dot(23, 18, 2.4f, A(white, 208));
+        }
+        // Mint outside the sphere; inside it, white on a dark edge.
+        void Pulse(GraphicsPath sphere, float weight)
+        {
+            float nudge = Nudge(weight);
+            float[] line = pulse.Select((v, i) => i % 2 == 0 ? v : v + nudge).ToArray();
+            Poly(brandMint, weight, line);
+            var saved = g.Save();
+            g.SetClip(sphere);
+            Poly(A(brandInk, 140), weight + 2.4f, line);
+            Poly(brandWhite, weight, line);
+            g.Restore(saved);
+        }
+        // How far to move the pulse so that the top of its level run meets a row of pixels and stays crisp.
+        float Nudge(float weight)
+        {
+            using (Matrix m = g.Transform)
+            {
+                float top = m.OffsetY + (34 - weight / 2) * m.Elements[3];
+                return ((float)Math.Round(top) - top) / m.Elements[3];
+            }
         }
         void Icon(string key, float x, float y, float sz, Color c)
         {

@@ -26,6 +26,41 @@ internal static class ViewTests {
     static double Noise(Random r,double x,double basis){
         return Math.Min(100,Math.Max(0,basis+Math.Sin(x*.32)*8+Math.Cos(x*.11)*6+Math.Sin(x*.68)*4+r.NextDouble()*12));
     }
+    static readonly int[] iconSizes={16,20,24,32,40,48,64,128,256};
+    // System.Drawing reads the 256 px entry's size byte, 0, as no size at all, so that image is opened where it lies.
+    static Bitmap IconImage(byte[] ico,int index,int size){
+        if(size<256)using(var icon=new Icon(new MemoryStream(ico),size,size))return icon.ToBitmap();
+        int entry=6+16*index;
+        return new Bitmap(new MemoryStream(ico,BitConverter.ToInt32(ico,entry+12),BitConverter.ToInt32(ico,entry+8)));
+    }
+    static bool Same(Bitmap a,Bitmap b){
+        for(int y=0;y<a.Height;y++)for(int x=0;x<a.Width;x++)if(a.GetPixel(x,y)!=b.GetPixel(x,y))return false;
+        return true;
+    }
+    // Only the small emblem's larger sphere reaches this point. The full emblem leaves it clear between sphere and dots.
+    static bool Small(Dashboard d,int size){
+        using(var b=d.Emblem(size))return b.GetPixel(size*15/64,size*15/64).A>127;
+    }
+    static void Emblem(Dashboard d){
+        using(var stream=new MemoryStream()){
+            d.SaveIcon(stream);
+            byte[] ico=stream.ToArray();
+            Check(ico[4]==iconSizes.Length,"Icon holds every size");
+            for(int i=0;i<iconSizes.Length;i++){
+                int size=iconSizes[i];
+                using(var b=IconImage(ico,i,size))
+                    Check(ico[6+16*i]==(byte)size&&b.Width==size&&b.GetPixel(size/2,size/2).A==255&&b.GetPixel(0,0).A==0,"Icon at "+size+" px");
+            }
+        }
+        using(var big=d.WindowIcon(16,32))using(var small=new Icon(big,16,16))
+            Check(big.Width==32&&small.Width==16&&big.Handle!=IntPtr.Zero&&small.Handle!=IntPtr.Zero,"Window icon drawn at both sizes");
+        d.Palette(true,false);
+        using(var light=d.Emblem(64)){
+            d.Palette(false,false);
+            using(var dark=d.Emblem(64))Check(Same(light,dark),"Emblem keeps its colours in every palette");
+        }
+        Check(Small(d,16)&&Small(d,20)&&Small(d,24)&&!Small(d,32)&&!Small(d,40),"Small emblem at 24 px and below");
+    }
     static readonly DateTime start=new DateTime(2026,1,1,19,17,0);
     static string[] tasks={"Canvas Studio","Video Editor","Browser","Desktop Composer","Music Player","Explorer","Search","Streaming Studio","Terminal","Notes","Calendar"};
     static void Sample(Dashboard d,int i,Random rand){
@@ -43,6 +78,7 @@ internal static class ViewTests {
     public static int Main(string[] args){
         using(var d=new Dashboard()){
             if(args.Contains("icon")){using(var s=File.Create("Billy.ico"))d.SaveIcon(s);return 0;}
+            Emblem(d);
             capture=args.Contains("capture");d.processor="Desktop processor";
             for(int i=0;i<5;i++){d.GoTo(i);Draw(d,960,690);}
             var r=new Random(42);

@@ -2,9 +2,9 @@
 
 Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**Windows 2.1.0 preview 1** uses far less processor time while its window is showing. It repaints only what changed and draws at most 30 frames a second. In one test on a 144 Hz display, a 1,294 by 1,392 window used about 12 seconds of processor time a minute, down from about 45 in 2.0.0. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
+**Windows 2.2.0 preview 1** has a new emblem, Billy taking the PC's pulse, and an icon drawn at nine sizes from 16 to 256 pixels. It keeps what 2.1.0 brought: it repaints only what changed and draws at most 30 frames a second. In one test of 2.1.0 on a 144 Hz display, a 1,294 by 1,392 window used about 12 seconds of processor time a minute, down from about 45 in 2.0.0. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
 
-Download the [Windows 2.1.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.1.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). Both are prereleases with no verified publisher.
+Download the [Windows 2.2.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/download/v2.2.0-windows.1/BillyMonitor.exe) ([release page](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.2.0-windows.1)), the earlier [Windows 2.1.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.1.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). All are prereleases with no verified publisher.
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |

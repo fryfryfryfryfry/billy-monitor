@@ -255,6 +255,8 @@ namespace Billy
             }
             else if (m.Msg == WmDpiChanged && m.LParam != IntPtr.Zero)
             {
+                int dotsPerInch = (int)m.WParam.ToInt64() & 0xffff;
+                Icon = ui.WindowIcon(16 * dotsPerInch / 96, 32 * dotsPerInch / 96);
                 // Use the suggested outer bounds to keep the drag anchored to the cursor.
                 if (WindowState == FormWindowState.Normal)
                 {
