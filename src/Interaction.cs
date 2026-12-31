@@ -21,6 +21,7 @@ namespace Billy {
             if(key=="compact")Compact(!ui.compact);
             else if(key=="pin"){SetPinned(!ui.pinned);persist=true;}
             else if(key=="pause")Pause();
+            else if(key=="steady"){ui.steadyRows=!ui.steadyRows;ui.ResetRanks();persist=true;}
             else if(key=="period"){prefs.History=prefs.History==60?300:prefs.History==300?900:60;ui.selected=Math.Min(ui.span,ui.selected);persist=true;}
             else if(key=="expand")Go(1);
             else if(key=="all")Go(2);
@@ -29,7 +30,12 @@ namespace Billy {
             else if(key=="bycpu"||key=="bymem"||key=="bydisk"){
                 Go(2);ui.query="";ui.order=key=="bycpu"?2:key=="bymem"?3:4;ui.descending=true;
             }else if(key=="bynet"||key=="gpuInfo")Go(3);
-            else if(key=="older"||key=="newer")Inspect(ui.Viewed+(key=="older"?1:-1));
+            else if(key=="older"||key=="newer"){
+                int step=key=="older"?1:-1;
+                int index=ui.Viewed+step;
+                while(index>=0&&index<=ui.span&&double.IsNaN(ui.data.stamps[index]))index+=step;
+                Inspect(index);
+            }
             else if(key=="peak")Inspect(ui.Peak());
             else if(key=="latest"){if(paused)Pause();ui.selected=0;}
             else if(key=="coresNext")ui.corePage=Math.Min((ui.data.logical.Length-1)/24,ui.corePage+1);

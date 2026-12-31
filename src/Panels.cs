@@ -73,7 +73,7 @@ namespace Billy {
         }
         internal string At(int back){
             double t=data.stamps[back];
-            return double.IsNaN(t)?"Waiting":DateTime.FromOADate(t).ToString("HH:mm:ss");
+            return double.IsNaN(t)?(data.stamps.Count>back?"Gap":"Waiting"):DateTime.FromOADate(t).ToString("HH:mm:ss");
         }
         internal int Viewed {get{return Math.Max(0,Math.Min(span,inspect>=0?inspect:selected));}}
         string Lead(int i){
@@ -85,12 +85,13 @@ namespace Billy {
             float l=margin+24,r=W-l,y=head+18;
             Card(margin,y,W-margin*2,127,blue);
             Reading("time",At(b),l,y+42,33,white,1);
-            Text(b==0?(paused?"Paused":"Latest sample"):Math.Round((data.stamps[0]-data.stamps[b])*86400)+" s earlier",l,y+88,16,dim);
+            Text(b==0?(paused?"Paused":"Latest sample"):double.IsNaN(data.stamps[b])?"No sample":Math.Round((data.stamps[0]-data.stamps[b])*86400)+" s earlier",l,y+88,16,dim);
             Line(l+167,y+22,l+167,y+106,line);
             Text("Highest CPU share at this sample",l+195,y+37,16,dim);
             var leader=data.Leader(b);
-            if(leader!=null)Reading("lead"+leader.Pid,Lead(b),l+195,y+80,25,white,1,0,W-855);
-            else Text(Lead(b),l+195,y+80,25,white,1,0,W-855);
+            float leadWidth=Math.Min(544,W-855);
+            Reading("leadName",leader!=null?ProcessName(leader):"No measurable CPU leader",l+195,y+80,25,white,1,0,leadWidth-110);
+            if(leader!=null)Reading("leadShare",Val(leader.Cpu,"%","0.0"),l+195+leadWidth,y+80,25,white,1,2);
             Pill("peak","CPU peak",r-396,y+20,124,47);
             Pill("older","Earlier",r-262,y+20,96,47);
             Pill("newer","Later",r-156,y+20,84,47);
@@ -113,7 +114,10 @@ namespace Billy {
                 Dot(l+6,mid-17,5,c);
                 Text(labels[i],l+23,mid-18,19,dim,1);
                 bool warn=i<3&&v>=prefs.Threshold;
-                Reading("value"+i,(i<4?Pct(v):Transfer(v))+(warn?"   High":""),l+21,mid+16,25,warn?amber:white,1);
+                if(i<4){
+                    Reading("value"+i,Pct(v),l+90,mid+16,25,warn?amber:white,1,2);
+                    if(i<3)Reading("warn"+i,"High",l+111,mid+16,25,warn?amber:Color.Transparent,1);
+                } else RateReading("value"+i,v,l+124,mid+16,25,white,!prefs.NetworkBytes);
                 double max=a.Max(n+1),ceiling=i<4?100:Math.Max(1,max);
                 float yy=top+18;
                 for(int j=0;j<3;j++)Line(x,yy+h*j/2,x+w,yy+h*j/2,line);
@@ -127,10 +131,13 @@ namespace Billy {
                     Dot(marker,at,5,c);Dot(marker,at,2,panel);
                 }
                 Text("Peak",r,mid-17,16,dim,0,2);
-                Reading("peak"+i,i<4?Pct(max):Transfer(max),r,mid+15,20,c,1,2);
+                if(i<4)Reading("peak"+i,Pct(max),r,mid+15,20,c,1,2);
+                else RateReading("peak"+i,max,r-58,mid+15,20,c,!prefs.NetworkBytes);
             }
             Reading("from",At(n),x,H-99,16,dim);
-            Reading("capacity","High at "+prefs.Threshold+"%   ·   "+Math.Min(n+1,data.stamps.Count).ToString("N0")+" samples shown",x+w/2,H-99,15,dim,1,1);
+            Text("High at "+prefs.Threshold+"%   ·",x+w/2-30,H-99,15,dim,1,2);
+            Reading("capacity",data.SampleCount(n).ToString("N0"),x+w/2+14,H-99,15,dim,1,2);
+            Text("samples shown",x+w/2+20,H-99,15,dim,1);
             Reading("to",At(0),x+w,H-99,16,dim,0,2);
         }
         void Compact(){
@@ -153,7 +160,8 @@ namespace Billy {
                 double v=a[i][0];Color c=cs[i];
                 Dot(21,y+rh/2,4,c);
                 Text(names[i],35,y+rh/2,16,dim,1);
-                Reading("compact"+i,i<4?Pct(v):Transfer(v),88,y+rh/2,18,i<3&&v>=prefs.Threshold?amber:white,1);
+                if(i<4)Reading("compact"+i,Pct(v),136,y+rh/2,18,i<3&&v>=prefs.Threshold?amber:white,1,2);
+                else RateReading("compact"+i,v,W<420?143:154,y+rh/2,W<420?15.5f:18,white,!prefs.NetworkBytes);
                 float start=W<420?189:219;
                 Plot(a[i],start,y+10,W-start-26,rh-20,span+1,i<4?100:Math.Max(1,a[i].Max(span+1)),c,1.8f);
                 Bind("mini"+i,10,y,W-20,rh,i==4?"Download speed and timeline":names[i]+" details");
@@ -181,7 +189,7 @@ namespace Billy {
                 b.AppendLine("Read  "+Rate(data.reads[j])+"    Write  "+Rate(data.writes[j]));
                 b.AppendLine("Download  "+Transfer(data.down[j])+"    Upload  "+Transfer(data.up[j]));
             }
-            var rows=Sorted(page==2);int first=page==2?offset:0;
+            var rows=DisplayRows(page==2);int first=page==2?offset:0;
             b.AppendLine("Processes now    "+rows.Length+" matches, starting at row "+(rows.Length==0?0:first+1));
             foreach(var a in rows.Skip(first).Take(page==2?shown:30))
                 b.AppendLine(ProcessName(a)+(prefs.HideNames?"":"  PID "+a.Pid)+"    CPU "+Val(a.Cpu,"%","0.0")+"    RAM "+Memory(a.MiB));

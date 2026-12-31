@@ -91,7 +91,8 @@ internal static class ViewTests {
             }
             Check(d.data.cpu.Count==61&&d.data.cpu[13]==96,"Rendering does not add or change samples");
             d.Accept(new Snapshot{time=start.AddSeconds(83)});
-            Check(d.data.cpu.Count==1&&d.data.stamps.Count==1&&d.data.Leader(0)==null,"Gap clears sample state");
+            Check(d.data.cpu.Count==84&&d.data.stamps.Count==84&&d.data.Leader(0)==null,"Keep samples before a gap");
+            Check(d.data.cpu[36]==96&&double.IsNaN(d.data.cpu[1])&&d.At(1)=="Gap"&&d.data.SampleCount(83)==62,"No fabricated gap readings");
             for(int i=0;i<902;i++)d.data.Add(new Snapshot{time=start.AddSeconds(84+i)});
             d.prefs.History=900;Check(d.span==900,"15 minutes bounded");
             var area=new Rectangle(-1280,0,1280,720);

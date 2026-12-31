@@ -2,7 +2,7 @@
 
 Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**2.0.0 RC 4** includes native apps for Windows x64 and Mac computers with Apple silicon. Both use local system counters. The two systems measure resources differently.
+**Windows 2.0.0** adds steadier process rows, restores the running window on a second launch and keeps measured history across short gaps. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Billy Monitor shows CPU, graphics, memory, storage, network traffic and running 
 
 ## Get started on Windows
 
-Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. This release candidate is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
+Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. Reopen the same file to bring back a minimized window. The standalone Windows executable is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
 
 No account, network service, installer, scheduled task or additional monitoring driver is required. The app reads local counters. CPU temperature and some GPU details depend on software you already have. A missing value is shown as a dash.
 
@@ -29,6 +29,10 @@ No account, network service, installer, scheduled task or additional monitoring 
 * Select **Pin on top** or press `P`. The button reads **Pinned** while the window stays above ordinary windows. Repeat to unpin. The same command is in the `Alt+Space` menu. Pinning to the Windows taskbar is a separate command in the taskbar's context menu.
 * Turn on **Remember position** to reopen Billy in the same place. If that display is still waking up, Billy opens on an available display and checks for the saved position for 90 seconds. It checks again when Windows reports a display change. Moving or resizing the window yourself takes priority.
 * On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Monitor menu. See [Mac controls and measurements](macOS/README.md).
+
+## Follow a process
+
+Readings update at your selected interval. By default Billy sorts by usage every ten seconds so you can follow a row while its values change. Click **Sort every 10 s** to sort on every sample. Click the same control to switch back. If a process exits, another can take its place. A brief interruption leaves a gap in the system charts. The Earlier and Later controls skip missing samples.
 
 ## Catch a spike
 

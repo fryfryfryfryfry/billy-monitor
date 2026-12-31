@@ -14,8 +14,8 @@ using System.IO;
 [assembly: AssemblyDescription("Local resource monitor for Windows")]
 [assembly: AssemblyCompany("200 IQ, LLC")]
 [assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.4")]
-[assembly: AssemblyInformationalVersion("2.0.0-rc.4")]
+[assembly: AssemblyFileVersion("2.0.0.5")]
+[assembly: AssemblyInformationalVersion("2.0.0")]
 
 namespace Billy {
     internal sealed partial class MonitorForm:Form {
@@ -30,7 +30,8 @@ namespace Billy {
         Thread worker;
         volatile bool closing,paused,includeGpu;
         volatile int revision,interval;
-        int posted;
+        readonly PendingSamples pending=new PendingSamples();
+        EventWaitHandle restore;
         long nextCheck;
         readonly Stopwatch ticks=Stopwatch.StartNew();
         Rectangle expanded;
@@ -84,7 +85,7 @@ namespace Billy {
             ui.prefs=Preferences.Load();
             ui.compact=prefs.Compact;ui.pinned=prefs.Pinned;
             ui.GoTo(prefs.StartPage);interval=ui.data.Interval=prefs.Interval;includeGpu=prefs.ShowGpu;
-            Text="Billy Monitor"; AccessibleName=Text;
+            Text=Preferences.Preview?"Billy Monitor · Motion preview":"Billy Monitor"; AccessibleName=Text;
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode=AutoScaleMode.None;KeyPreview=true;
             // Leave the frame, caption buttons, system menu and Snap to Windows.
@@ -100,6 +101,11 @@ namespace Billy {
             UpdateLayoutMode();
         }
         void Tick(object sender,EventArgs e){
+            if(restore!=null && Enabled && restore.WaitOne(0)){
+                if(!Visible)Show();
+                if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+                BringToFront();Activate();
+            }
             if(ticks.ElapsedMilliseconds>=nextCheck){
                 nextCheck=ticks.ElapsedMilliseconds+800;
                 RestoreDisplay(false);
@@ -129,15 +135,7 @@ namespace Billy {
                         while(!closing&&!paused&&epoch==revision){
                             var sample=source.Next(includeGpu);
                             if(closing)return;
-                            // Bound queued work during a slow resize or blocked message loop.
-                            if(Interlocked.Exchange(ref posted,1)==0){
-                                BeginInvoke((Action)delegate{
-                                    Interlocked.Exchange(ref posted,0);
-                                    if(closing||paused||epoch!=revision)return;
-                                    ui.Accept(sample);
-                                    if(WindowState!=FormWindowState.Minimized){Invalidate();SyncFrames(false);}
-                                });
-                            }
+                            if(pending.Push(epoch,sample))BeginInvoke((Action)DrainSamples);
                             due+=interval*1000;
                             if(due<cadence.ElapsedMilliseconds)due=cadence.ElapsedMilliseconds+interval*1000;
                             wake.WaitOne((int)Math.Max(0,due-cadence.ElapsedMilliseconds));
@@ -145,6 +143,12 @@ namespace Billy {
                     }
                 }catch(Exception){if(!closing)wake.WaitOne(3000);}
             }
+        }
+        void DrainSamples(){
+            var batch=pending.Take(revision);
+            if(closing||paused||batch.Length==0)return;
+            foreach(var point in batch)ui.Accept(point);
+            if(WindowState!=FormWindowState.Minimized){Invalidate();SyncFrames(false);}
         }
         void ResetSource(){
             interval=prefs.Interval;includeGpu=prefs.ShowGpu;
@@ -203,7 +207,16 @@ namespace Billy {
             if(!SetDefaultDllDirectories(0x800))return;
             CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-US");
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-            using(var window=new MonitorForm()) Application.Run(window);
+            // One window per installed copy in this desktop session. A new
+            // launch only asks that window to become visible. No commands,
+            // settings, process names or window handles cross the boundary.
+            bool primary;
+            using(var signal=InstanceSignal.Open(out primary)){
+                if(!primary){signal.Set();return;}
+                using(var window=new MonitorForm()){
+                    window.restore=signal;Application.Run(window);
+                }
+            }
         }
     }
 }

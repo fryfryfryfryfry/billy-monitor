@@ -25,7 +25,7 @@ namespace Billy {
         internal string focus="";
         internal readonly List<string> keys=new List<string>();
         internal readonly Dictionary<string,string> labels=new Dictionary<string,string>();
-        internal string Temp(double v){return Val(prefs.Fahrenheit?v*1.8+32:v,prefs.Fahrenheit?" °F":" °C","0.#");}
+        internal string Temp(double v){return Val(prefs.Fahrenheit?v*1.8+32:v,prefs.Fahrenheit?" °F":" °C","0.0");}
         internal string Transfer(double v){return Rate(v,!prefs.NetworkBytes);}
         internal string ProcessName(ProcessRow r){return prefs.HideNames?"Private process":r.Name;}
         internal string State {
@@ -42,12 +42,25 @@ namespace Billy {
         public static string Num(double v,string format="0") {return double.IsNaN(v)?"—":v.ToString(format);}
         static string Val(double v,string unit,string format="0") {return double.IsNaN(v)?"—":Num(v,format)+unit;}
         static string Pct(double v) {return Val(v,"%");}
+        static readonly string[] bitUnits={"bps","Kbps","Mbps","Gbps","Tbps"};
+        static readonly string[] byteUnits={"B/s","KiB/s","MiB/s","GiB/s","TiB/s"};
+        static double ScaleRate(double bytes,bool bits,out string unit) {
+            double b=bits?8*bytes:bytes,k=bits?1000:1024;
+            string[] units=bits?bitUnits:byteUnits;
+            int i=0;while(b>=k&&i<units.Length-1){b/=k;i++;}
+            unit=units[i];
+            return b;
+        }
         static string Rate(double v,bool bits=false) {
             if(double.IsNaN(v))return "—";
-            double b=bits?8*v:v,k=bits?1000:1024;
-            string[] u=bits?new[]{"bps","Kbps","Mbps","Gbps","Tbps"}:new[]{"B/s","KiB/s","MiB/s","GiB/s","TiB/s"};
-            int i=0;while(b>=k&&i<4){b/=k;i++;}
-            return Num(b,i==0||b>=100?"0":b<10?"0.00":"0.0")+" "+u[i];
+            string unit;double b=ScaleRate(v,bits,out unit);
+            return Num(b,unit==(bits?bitUnits:byteUnits)[0]||b>=100?"0":b<10?"0.00":"0.0")+" "+unit;
+        }
+        // Use two anchors so crossing a digit or unit boundary never moves the decimal.
+        void RateReading(string key,double bytes,float numericRight,float y,float size,Color color,bool bits=false,int weight=1) {
+            string unit;double b=ScaleRate(bytes,bits,out unit);
+            Reading(key,Num(b,"0.00"),numericRight,y,size,color,weight,2);
+            if(!double.IsNaN(b))Reading(key+".unit",unit,numericRight+size*.28f,y,size,color,weight);
         }
         static string Memory(double mib) {return double.IsNaN(mib)?"—":mib>=1024?Num(mib/1024,"0.00")+" GiB":Num(mib,"0.0")+" MiB";}
         static string TimeUp(double seconds){
@@ -111,7 +124,11 @@ namespace Billy {
             float pos=Math.Max(x,Math.Min(x+w-224,at-112));
             float top=value>=58?y+h-35:y+3;
             Box(pos,top,224,31,7,bar,A(c,164));
-            if(!double.IsNaN(data.stamps[inspect]))Text(DateTime.FromOADate(data.stamps[inspect]).ToString("HH:mm:ss")+"    "+Pct(value)+"    "+Temp(degrees),pos+112,top+15,15,white,1,1);
+            if(!double.IsNaN(data.stamps[inspect])){
+                Text(At(inspect),pos+12,top+15,15,white,1);
+                Text(Pct(value),pos+127,top+15,15,white,1,2);
+                Text(Temp(degrees),pos+212,top+15,15,white,1,2);
+            }else Text("No sample",pos+12,top+15,15,dim);
         }
         void Control(string name,float x,float y,bool active=false) {
             Bind(name,x-19,y-19,38,38);
@@ -159,12 +176,20 @@ namespace Billy {
         void Footer(){
             var s=data.now;float y=H-26;
             Icon("clock",36,y,18,dim);
-            Text("Uptime",54,y,15,dim); Reading("uptime",TimeUp(s.sys.Uptime),115,y,15,white,1);
+            Text("Uptime",54,y,15,dim); Reading("uptime",TimeUp(s.sys.Uptime),247,y,15,white,1,2);
             float x=290;string[] tags={"Processes","Threads","Process handles"};
             int[] nums={s.procs.Count,s.procs.ThreadCount,s.procs.HandleCount};
-            for(int i=0;i<3;i++){Line(x-21,y-8,x-21,y+8,line);Text(tags[i],x,y,15,dim);Reading(tags[i],s.procs.Count>0?nums[i].ToString("N0"):"—",x+Length(tags[i],15)+12,y,15,white,1);x+=181;}
+            for(int i=0;i<3;i++){
+                Line(x-21,y-8,x-21,y+8,line);Text(tags[i],x,y,15,dim);
+                Reading(tags[i],s.procs.Count>0?nums[i].ToString("N0"):"—",x+(i==2?194:136),y,15,white,1,2);
+                x+=181;
+            }
             if(saveFailed)Text("Settings only saved for this session",W-margin,y,15,amber,1,2);
-            else if(s.time!=DateTime.MinValue) Reading("sampled",(paused?"Frozen at  ":"Sampled  ")+s.time.ToString("h:mm:ss tt")+"     ·     "+prefs.Interval+" s interval",W-margin,y,15,dim,0,2);
+            else if(s.time!=DateTime.MinValue) {
+                Text(paused?"Frozen at":"Sampled",W-margin-218,y,15,dim,0,2);
+                Reading("sampled",s.time.ToString("hh:mm:ss tt"),W-margin-121,y,15,dim,0,2);
+                Text("·     "+prefs.Interval+" s interval",W-margin,y,15,dim,0,2);
+            }
         }
         Bitmap landscape,scene;
         int sceneWidth,sceneHeight;
@@ -242,12 +267,14 @@ namespace Billy {
             Series hist=gpu?data.gpu:data.cpu;
             double load=gpu?a.Load:s.Cpu;
             float cy=(y+53+mid)/2-13;
-            string num=Num(load);
+            float loadRight=left+Length("888",68,1);
             Bind(gpu?"gpuInfo":"bycpu",left,y+54,164,mid-y-54,gpu?"GPU history":"Processes by CPU share");
-            Reading(metric,num,left,cy,68,load>=prefs.Threshold?amber:white,1,0,0,
-                double.IsNaN(load)?null:"%",left+Length(num,68,1)+5,cy+12,29,c,1);
-            Reading(metric+"avg","Avg "+Pct(hist.Avg(span+1)),left,cy+53,15,white,1);
-            Reading(metric+"peak","Peak "+Pct(hist.Max(span+1)),left+80,cy+53,15,white,1);
+            Reading(metric,Num(load),loadRight,cy,68,load>=prefs.Threshold?amber:white,1,2);
+            if(!double.IsNaN(load))Text("%",loadRight+5,cy+12,29,c,1);
+            Text("Avg",left,cy+53,15,white,1);
+            Reading(metric+"avg",Pct(hist.Avg(span+1)),left+72,cy+53,15,white,1,2);
+            Text("Peak",left+84,cy+53,15,white,1);
+            Reading(metric+"peak",Pct(hist.Max(span+1)),left+165,cy+53,15,white,1,2);
             float px=left+195,pw=right-px-7,py=y+68,ph=mid-py-35;
             for(int i=0;i<=4;i++){
                 float yy=py+ph*i/4;
@@ -259,7 +286,10 @@ namespace Billy {
             Plot(hist,px,py,pw,ph,span+1,100,c,2.4f);
             CrossHair(gpu?"chart.gpu":"chart.cpu",hist,px,py,pw,ph,c);
             if(n>0&&!double.IsNaN(data.stamps[n]))n=(int)Math.Round((data.now.time-DateTime.FromOADate(data.stamps[n])).TotalSeconds);
-            Reading(metric+"time",n<=0?"":n<120?n+"s ago":(n/60.0).ToString("0.#")+"m ago",px,py+ph+15,13,dim);
+            if(n>0){
+                Reading(metric+"time",n<120?n.ToString():(n/60.0).ToString("0.0"),px+26,py+ph+15,13,dim,0,2);
+                Reading(metric+"ageUnit",n<120?"s ago":"m ago",px+27,py+ph+15,13,dim);
+            }
             Text(paused?"Paused":"Now",px+pw,py+ph+15,13,dim,0,2);
             Line(l,mid+3,r,mid+3,A(dim,80));
             if(gpu && (a.EngineOnly||(double.IsNaN(a.Load)&&double.IsNaN(a.UsedMiB)&&double.IsNaN(a.Power)))){
@@ -274,7 +304,10 @@ namespace Billy {
                     double use=i==0?a.UsedMiB/1024:a.Power,total=i==0?a.TotalMiB/1024:a.PowerLimit;
                     string fmt=i==0?"0.0":"0";
                     Text(i==0?"VRAM":"Power",q,mid+31,16,dim,1);
-                    Reading("resources"+i,Num(use,fmt)+" / "+Num(total,fmt)+(i==0?" GiB":" W"),q+cw,mid+31,16.5f,white,1,2);
+                    float slash=q+cw-(i==0?86:68);
+                    Reading("resources"+i,Num(use,fmt),slash-7,mid+31,16.5f,white,1,2);
+                    Text("/",slash,mid+31,16.5f,white,1);
+                    Reading("limit"+i,Num(total,fmt)+(i==0?" GiB":" W"),q+cw,mid+31,16.5f,white,1,2);
                     Rail(i,q,mid+52,cw,use/total,i==0?purple:amber,9,38);
                 }
                 string[] titles={"Graphics clock","Memory clock","Fan","Encode","Decode"};
@@ -283,10 +316,11 @@ namespace Billy {
                 for(int i=0;i<5;i++){
                     float xx=l+positions[i]*(w-48);
                     Text(titles[i],xx,mid+93,14.5f,dim);
-                    Reading("engine"+i,values[i],xx,mid+121,19,white,1);
+                    Reading("engine"+i,values[i],xx+(i<2?98:53),mid+121,19,white,1,2);
                 }
             }else{
-                Reading("speed","Logical processors     ·     "+Val(s.ClockMHz/1000," GHz","0.00"),l,mid+27,15.5f,dim,1);
+                Text("Logical processors     ·",l,mid+27,15.5f,dim,1);
+                Reading("speed",Val(s.ClockMHz/1000," GHz","0.00"),l+244,mid+27,15.5f,dim,1,2);
                 Bind("expand",l,mid+8,r-l,131);
                 Text(data.logical.Length+" threads",r-21,mid+27,15,hover=="expand"?white:blue,1,2);
                 Icon("next",r-6,mid+28,15,blue);
@@ -308,10 +342,18 @@ namespace Billy {
             if(i<2){
                 double total=i==0?s.TotalMiB/1024:data.now.Capacity;
                 double used=i==0?s.UsedMiB/1024:total-data.now.Free;
-                Reading("free"+i,i==0?"Physical RAM":Snapshot.drive.Substring(0,2)+"   ·   "+Val(data.now.Free," GiB free","N0")+"   ·   "+Val(s.DiskBusy,"% active"),r,y+33,15,dim,0,2);
-                string top=Num(used,i==0?"0.0":"N0");
-                Reading("used"+i,top,l,y+78,36,white,1,0,0,
-                    "/  "+Num(total,i==0?"0.0":"N0")+" GiB",l+Length(top,36,1)+11,y+85,18,dim);
+                if(i==0)Text("Physical RAM",r,y+33,15,dim,0,2);
+                else {
+                    Text(Snapshot.drive.Substring(0,2)+"   ·",r-227,y+33,15,dim,0,2);
+                    Reading("free",Val(data.now.Free," GiB free","N0"),r-108,y+33,15,dim,0,2);
+                    Text("·",r-97,y+33,15,dim,0,1);
+                    Reading("busy",Val(s.DiskBusy,"% active"),r,y+33,15,dim,0,2);
+                }
+                string format=i==0?"0.0":"N0",capacity=Num(total,format);
+                // Reserve enough digits for the full device, independent of current usage.
+                float amountRight=l+Math.Max(Length(i==0?"88.8":"8,888",36,1),Length(capacity,36,1));
+                Reading("used"+i,Num(used,format),amountRight,y+78,36,white,1,2);
+                Reading("capacity"+i,"/  "+capacity+" GiB",amountRight+11,y+85,18,dim);
                 Reading("share"+i,Pct(100*used/total),r,y+81,25,c,1,2);
                 Rail(2+i,l,y+114,w-48,used/total,c,11,52);
                 if(i==0) {
@@ -319,9 +361,9 @@ namespace Billy {
                     Reading("available",Val(total-used," GiB","0.0"),r,y+161,19,white,1,2);
                 } else {
                     Text("All read",l,y+161,15,dim);
-                    Reading("read",Rate(s.DiskRead),l+60,y+161,16,white,1);
+                    RateReading("read",s.DiskRead,l+125,y+161,16,white);
                     Text("All write",x+.51f*w,y+161,15,dim);
-                    Reading("write",Rate(s.DiskWrite),x+.51f*w+68,y+161,16,white,1);
+                    RateReading("write",s.DiskWrite,x+.51f*w+132,y+161,16,white);
                 }
             } else {
                 Text(prefs.HideNames?"Network adapters":s.Adapter,r,y+32,15,dim,0,2,w-196);
@@ -329,15 +371,25 @@ namespace Billy {
                 for(int j=0;j<3;j++)Line(l,y+65+j*30,r,y+65+j*30,line);
                 Plot(data.down,l,y+65,w-48,60,span+1,high,sky,1.9f,true,false);
                 Plot(data.up,l,y+65,w-48,60,span+1,high,mint,1.8f,false,false);
-                Icon("down",l+8,y+162,18,sky);Reading("down",Transfer(s.NetDown),l+26,y+161,17,white,1);
-                Icon("up",x+w*.54f,y+162,18,mint);Reading("up",Transfer(s.NetUp),x+w*.54f+18,y+161,17,white,1);
+                Icon("down",l+8,y+162,18,sky);
+                RateReading("down",s.NetDown,l+90,y+161,17,white,!prefs.NetworkBytes);
+                Icon("up",x+w*.54f,y+162,18,mint);
+                RateReading("up",s.NetUp,x+w*.54f+82,y+161,17,white,!prefs.NetworkBytes);
             }
         }
         void Cores(){
             var s=data.now.sys;
             int total=data.logical.Length,first=corePage*24,count=Math.Min(24,total-first);
             Text(processor,margin,head+40,23,white,1,0,450);
-            Reading("coreSummary",total+" threads    ·    "+Pct(s.Cpu)+" total    ·    "+Val(s.ClockMHz/1000," GHz","0.00")+"    ·    "+Temp(data.now.CpuTemp)+"    ·    Peak  "+Temp(data.cpuHeat.Max(span+1)),W-margin,head+40,17,dim,1,2);
+            float r=W-margin,summaryY=head+40;
+            Text(total+" threads    ·",r-488,summaryY,17,dim,1,2);
+            Reading("coreLoad",Pct(s.Cpu),r-425,summaryY,17,dim,1,2);
+            Text("total    ·",r-417,summaryY,17,dim,1);
+            Reading("coreSpeed",Val(s.ClockMHz/1000," GHz","0.00"),r-263,summaryY,17,dim,1,2);
+            Text("·",r-247,summaryY,17,dim,1,1);
+            Reading("coreTemp",Temp(data.now.CpuTemp),r-154,summaryY,17,dim,1,2);
+            Text("·    Peak",r-138,summaryY,17,dim,1);
+            Reading("corePeakTemp",Temp(data.cpuHeat.Max(span+1)),r,summaryY,17,dim,1,2);
             float top=head+80;
             int columns=count<=2?Math.Max(1,count):count<=6?3:count<=16?4:6,rows=Math.Max(1,(count+columns-1)/columns);
             float w=(W-2*margin-(columns-1)*gap)/columns,h=(H-top-53-(total>24?64:0)-(rows-1)*gap)/rows;
@@ -345,14 +397,16 @@ namespace Billy {
                 int i=j+first;
                 Series a=data.logical[i];
                 float x=margin+(w+gap)*(j%columns),y=top+(h+gap)*(j/columns);
-                Color c=a[0]>=prefs.Threshold?amber:blue;
+                Color c=blue;
                 Card(x,y,w,h,c);
                 Text("CPU "+i,x+16,y+28,16,dim,1);
-                Reading("core"+i,Pct(a[0]),x+w-16,y+27,22,white,1,2);
+                Reading("core"+i,Pct(a[0]),x+w-16,y+27,22,a[0]>=prefs.Threshold?amber:white,1,2);
                 for(int k=0;k<=4;k++)Line(x+17,y+57+(h-100)*k/4,x+w-17,y+57+(h-100)*k/4,line);
                 Plot(a,x+17,y+57,w-34,h-100,span+1,100,c,1.65f);
-                Reading("coreAverage"+i,"Avg  "+Pct(a.Avg(span+1)),x+16,y+h-21,14,dim);
-                Reading("corePeak"+i,"Peak  "+Pct(a.Max(span+1)),x+w-16,y+h-21,14,dim,0,2);
+                Text("Avg",x+16,y+h-21,14,dim);
+                Reading("coreAverage"+i,Pct(a.Avg(span+1)),x+82,y+h-21,14,dim,0,2);
+                Text("Peak",x+w-89,y+h-21,14,dim);
+                Reading("corePeak"+i,Pct(a.Max(span+1)),x+w-16,y+h-21,14,dim,0,2);
             }
             if(total>24){
                 Text("Threads "+(first+1)+" to "+(first+count)+" of "+total,margin,H-80,17,dim);

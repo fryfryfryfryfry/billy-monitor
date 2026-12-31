@@ -10,8 +10,12 @@ namespace Billy {
         // Only presentation changes between samples. Keep the original formatted
         // values (and units) together. Never invent intermediate measurements.
         internal const int FadeMilliseconds=380;
+        internal const int IdentityMilliseconds=320;
         internal static float FadeWeight(float elapsedMs) {
-            float t=Math.Max(0,Math.Min(1,elapsedMs/FadeMilliseconds));
+            return Ease(elapsedMs/FadeMilliseconds);
+        }
+        static float Ease(float fraction){
+            float t=Math.Max(0,Math.Min(1,fraction));
             return t*t*(3-2*t);
         }
         sealed class ReadingInk {
@@ -33,24 +37,27 @@ namespace Billy {
         }
         Dictionary<string,ReadingInk> priorInk=new Dictionary<string,ReadingInk>();
         Dictionary<string,ReadingInk> ink=new Dictionary<string,ReadingInk>();
-        readonly List<Action<int>> fades=new List<Action<int>>();
+        readonly List<Action<int,int>> fades=new List<Action<int,int>>();
         double[] bars=new double[4],priorBars=new double[4];
         void ClearBars(double[] values){for(int i=0;i<values.Length;i++)values[i]=double.NaN;}
         bool tracking;
         string layout;
         internal int Fades {get{return fades.Count;}}
         void ResetReadings(){
+            newGraphs.Clear();oldGraphs.Clear();
             priorInk.Clear();ink.Clear();fades.Clear();layout=null;
             ClearBars(bars);ClearBars(priorBars);
         }
         void AdvanceReadings(){
+            StepRowGraphs();
             var temp=priorInk;priorInk=ink;ink=temp;ink.Clear();fades.Clear();
             var swap=priorBars;priorBars=bars;bars=swap;ClearBars(bars);
-            if(data.cpu.Count<2)priorInk.Clear();
+            if(data.cpu.Count<2){priorInk.Clear();oldGraphs.Clear();ResetRanks();}
         }
         void TrackReadings(Graphics target,int width,int height){
             string id=String.Join("/",width,height,page,compact,light,highContrast,corePage,
-                prefs.HideNames,prefs.ShowGpu,prefs.NetworkBytes,prefs.Fahrenheit,prefs.Interval,prefs.History);
+                prefs.HideNames,prefs.ShowGpu,prefs.NetworkBytes,prefs.Fahrenheit,prefs.Interval,prefs.History,
+                order,descending,offset,query,steadyRows);
             if(id!=layout||!collecting)ResetReadings();
             layout=id;ink.Clear();fades.Clear();tracking=true;
             try{Render(target,width,height);}finally{tracking=false;}
@@ -58,10 +65,11 @@ namespace Billy {
         void PaintReadings(float progress){
             if(fades.Count==0)return;
             int mix=(int)Math.Round(256*FadeWeight(progress*prefs.Interval*1000));
+            int identityMix=(int)Math.Round(256*Ease(progress*prefs.Interval*1000/IdentityMilliseconds));
             var saved=g.Save();
             try{
                 g.ResetTransform();
-                foreach(var draw in fades)draw(mix);
+                foreach(var draw in fades)draw(mix,identityMix);
             }finally{g.Restore(saved);}
         }
         void Reading(string key,string value,float x,float y,float size,Color color,int wt=0,int align=0,float w=0,
@@ -70,10 +78,11 @@ namespace Billy {
                 width=w,suffix=suffix,suffixX=sx,suffixY=sy,suffixSize=ss,suffixWeight=sw,accent=accent,source=source};
             if(tracking)ink[key]=next;
             ReadingInk old;
-            if(!collecting||highContrast||!priorInk.TryGetValue(key,out old)||old.source!=source||
+            bool slot=key.StartsWith("slot/",StringComparison.Ordinal);
+            if(!collecting||highContrast||!priorInk.TryGetValue(key,out old)||(!slot&&old.source!=source)||
                 old.size!=size||old.x!=x||old.y!=y||old.alignment!=align||
                 (old.value==value&&old.suffix==suffix&&old.color==color)||
-                String.IsNullOrEmpty(value)||String.IsNullOrEmpty(old.value)||value.Contains("—")||old.value.Contains("—")){
+                (!slot&&(String.IsNullOrEmpty(value)||String.IsNullOrEmpty(old.value)||value.Contains("—")||old.value.Contains("—")))){
                 next.Draw(this);return;
             }
             // Render both states once, at the same physical pixel positions as the
@@ -90,7 +99,9 @@ namespace Billy {
             for(int i=0;i<a.Length;i++)if(a[i]!=b[i])indices[count++]=i;
             int[] pixels=(int[])b.Clone();
             int last=256;
-            fades.Add(mix=>{
+            bool rename=slot&&old.source!=source&&(key.EndsWith("/name")||key.EndsWith("/pid"));
+            fades.Add((valueMix,identityMix)=>{
+                int mix=rename?identityMix:valueMix;
                 if(last!=mix){
                     for(int j=0;j<count;j++){
                         int i=indices[j];

@@ -74,8 +74,28 @@ namespace Billy {
         }
         public int Back(int seconds) {
             int n=0;
-            while(n+1<stamps.Count && (stamps[0]-stamps[n+1])*86400<=seconds+0.2)n++;
+            for(int i=1;i<stamps.Count;i++){
+                if(double.IsNaN(stamps[i]))continue;
+                if((stamps[0]-stamps[i])*86400>seconds+0.2)break;
+                n=i;
+            }
             return n;
+        }
+        internal int SampleCount(int back){
+            int count=0;
+            for(int i=0;i<=back&&i<stamps.Count;i++)if(!double.IsNaN(stamps[i]))count++;
+            return count;
+        }
+        void MarkGap(int slots){
+            // Break every line. These slots carry neither a timestamp nor a
+            // value, and never count towards the number of observed samples.
+            var channels=new[]{stamps,memory,disk,reads,writes,cpu,gpu,up,down,cpuHeat,gpuHeat};
+            for(int i=0;i<slots;i++){
+                foreach(var line in channels)line.Add(double.NaN);
+                foreach(var line in logical)line.Add(double.NaN);
+                if(leaders.Count==902)leaders.Dequeue();
+                leaders.Enqueue(null);
+            }
         }
         public int Interval=1;
         public Data() {
@@ -83,17 +103,23 @@ namespace Billy {
             for(int i=0;i<logical.Length;i++)logical[i]=new Series(902);
         }
         public void Add(Snapshot v) {
-            if(now.time!=DateTime.MinValue && (v.time<=now.time||(v.time-now.time).TotalSeconds>Interval*2.5)) {
+            double elapsed=(v.time-now.time).TotalSeconds;
+            if(now.time!=DateTime.MinValue && (elapsed<=0||elapsed>Interval*1.5)) {
                 // No rate spans sleep, a discontinuous clock, or an unobserved gap.
                 v.sys.Cpu=v.sys.DiskBusy=v.sys.DiskRead=v.sys.DiskWrite=v.sys.NetUp=v.sys.NetDown=double.NaN;
                 if(v.gpu.EngineOnly)v.gpu.Load=double.NaN;
                 for(int j=0;j<v.sys.Threads.Length;j++)v.sys.Threads[j]=double.NaN;
                 foreach(var row in v.procs.Rows)row.Cpu=row.ReadBps=row.WriteBps=double.NaN;
-                processes.Clear();leaders.Clear();stamps=new Series(902);
-                memory=new Series(902);disk=new Series(902);reads=new Series(902);writes=new Series(902);
-                cpu=new Series(902); gpu=new Series(902); up=new Series(902); down=new Series(902);
-                cpuHeat=new Series(902);gpuHeat=new Series(902);
-                for(int i=0;i<logical.Length;i++)logical[i]=new Series(902);
+                processes.Clear();
+                if(elapsed>0&&elapsed<=900){
+                    MarkGap(Math.Max(1,(int)Math.Round(elapsed/Interval)-1));
+                }else{
+                    leaders.Clear();stamps=new Series(902);
+                    memory=new Series(902);disk=new Series(902);reads=new Series(902);writes=new Series(902);
+                    cpu=new Series(902); gpu=new Series(902); up=new Series(902); down=new Series(902);
+                    cpuHeat=new Series(902);gpuHeat=new Series(902);
+                    for(int i=0;i<logical.Length;i++)logical[i]=new Series(902);
+                }
             }
             now=v;
             stamps.Add(v.time.ToOADate());

@@ -52,8 +52,10 @@ namespace Billy
 
         internal static readonly bool SessionOnly = Array.IndexOf(Environment.GetCommandLineArgs(), "--no-settings") > 0;
         public static Preferences Load() { return SessionOnly ? new Preferences() : Load(AppFolder()); }
-        public bool Save() { return SessionOnly || Save(AppFolder()); }
-        public bool Reset() { return SessionOnly || Reset(AppFolder()); }
+        internal static readonly bool Preview = Array.IndexOf(Environment.GetCommandLineArgs(), "--motion-preview") > 0;
+        public bool Save() { return SessionOnly || Preview || Save(AppFolder()); }
+        public bool Reset() { return SessionOnly || Preview || Reset(AppFolder()); }
+        public bool SteadyRows=true;
 
         // Reject links at the app directory and file. Treat missing paths as
         // normal on first use, while leaving permission errors to the caller.
@@ -119,6 +121,7 @@ namespace Billy
             p.Compact = Flag(get("Compact"), p.Compact);
             p.ShowGpu = Flag(get("ShowGpu"), p.ShowGpu);
             p.Smooth = Flag(get("Smooth"), p.Smooth);
+            p.SteadyRows = Flag(get("SteadyRows"),p.SteadyRows);
             if (p.Remember) p.Bounds = ParseBounds(get("Bounds"));
             return p;
         }
@@ -132,6 +135,7 @@ namespace Billy
                 Pinned, HideNames, Fahrenheit, NetworkBytes);
             text.AppendFormat(Invariant, "Remember={0}\nCompact={1}\nShowGpu={2}\n", Remember, Compact, ShowGpu);
             text.AppendFormat(Invariant, "Smooth={0}\n", Smooth);
+            text.AppendFormat(Invariant, "SteadyRows={0}\n", SteadyRows);
             if (Remember && !Bounds.IsEmpty)
                 text.AppendFormat(Invariant, "Bounds={0},{1},{2},{3}\n", Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
             return text.ToString();

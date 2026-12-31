@@ -11,10 +11,22 @@ namespace Billy {
         const float Reach=.46f;
 
         internal TraceCurve(float[] y,int window){
-            Y=y;
+            Y=(float[])y.Clone();
             scrolling=y.Length>window;
             handles=new float[y.Length];
+            Tangents();
+        }
+        float priorMix=-1;
+        internal void MoveScale(float[] from,float[] to,float mix){
+            if(mix==priorMix)return;
+            priorMix=mix;
+            for(int i=0;i<Y.Length;i++)Y[i]=mix>=1?to[i]:mix<=0?from[i]:from[i]+(to[i]-from[i])*mix;
+            Tangents();
+        }
+        void Tangents(){
+            var y=Y;
             for(int i=1;i<y.Length-1;i++){
+                handles[i]=0;
                 float before=y[i]-y[i+1],after=y[i-1]-y[i];
                 if(before*after>0)
                     handles[i]=Reach*Math.Sign(after)*Math.Min(Math.Abs(before),Math.Abs(after));

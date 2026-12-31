@@ -24,14 +24,21 @@ namespace Billy {
             else rows=(ProcessRow[])rows.Clone();
             Array.Sort(rows,Compare);return rows;
         }
-        public void GoTo(int p){page=p;offset=0;editing=false;hover="";focus="";inspect=-1;selected=0;if(p!=2)query="";}
-        public void SortBy(int idx){descending=idx==order?!descending:idx>=2;order=idx;offset=0;}
+        public void GoTo(int p){ResetRanks();page=p;offset=0;editing=false;hover="";focus="";inspect=-1;selected=0;if(p!=2)query="";}
+        public void SortBy(int idx){ResetRanks();descending=idx==order?!descending:idx>=2;order=idx;offset=0;}
         public void Scroll(int n){if(page==2)offset=Math.Max(0,Math.Min(matches-shown,offset+n));}
         void Processes(float x,float y,float w,float h,bool full){
-            var rows=Sorted(full);matches=rows.Length;
+            var rows=DisplayRows(full);matches=rows.Length;
             Card(x,y,w,h,C(0x5c8ddd));
             Heading(x,y,"tasks",full?"Processes":"Top processes",dim);
             float l=x+24,r=x+w-24,dw=w-48;
+            if(order>=2){
+                float bx=full?l+341:l+210;
+                Pill("steady",steadyRows?"Sort every 10 s":"Sort every sample",bx,y+15,165,36,steadyRows,
+                   steadyRows?"Resort every sample instead of every ten seconds":"Keep row order for ten seconds");
+                if(!paused&&(!full||dw>1120))
+                    Text("Values every "+prefs.Interval+" s",bx+181,y+33,15,dim);
+            }
             if(full&&prefs.HideNames) {
                 Text("Names and IDs hidden   ·   V to show",r,y+33,16,mint,1,2);
             }else if(full) {
@@ -69,18 +76,20 @@ namespace Billy {
                 float yy=body+(j+.5f)*rh;
                 if(j>0)Line(l,body+j*rh,r,body+j*rh,A(line,150));
                 float x0=l+dw*columns[2],x1=l+dw*columns[3];
-                Text(ProcessName(item),l,yy,16,white,1,0,dw*.239f);
-                Text(prefs.HideNames?"•••":item.Pid.ToString(),l+dw*columns[1],yy,15,dim,0,2);
+                string row="slot/"+j+"/";
                 Series history;
-                if(data.processes.TryGetValue(item.Pid,out history)){
+                data.processes.TryGetValue(item.Pid,out history);
+                Reading(row+"name",ProcessName(item),l,yy,16,white,1,0,dw*.239f,source:history);
+                Reading(row+"pid",prefs.HideNames?"•••":item.Pid.ToString(),l+dw*columns[1],yy,15,dim,0,2,source:history);
+                if(history!=null){
                     float start=l+.351f*dw, width=.113f*dw;
                     Line(start,yy+10,start+width,yy+10,line);
-                    Plot(history,start,yy-10,width,20,Math.Min(61,60/prefs.Interval+1),Math.Max(5,history.Max(Math.Min(61,60/prefs.Interval+1))),blue,1.45f,true,false);
+                    RowPlot(j,history,start,yy-10,width,Math.Min(61,60/prefs.Interval+1));
                 }
-                Reading("p0."+item.Pid,Val(item.Cpu,"%","0.0"),x0,yy,16,blue,1,2,source:history);
-                Reading("p1."+item.Pid,Memory(item.MiB),x1,yy,16,mint,0,2,source:history);
-                Reading("p2."+item.Pid,Rate(item.ReadBps),l+dw*columns[4],yy,16,white,0,2,source:history);
-                Reading("p3."+item.Pid,Rate(item.WriteBps),l+dw*columns[5],yy,16,white,0,2,source:history);
+                Reading(row+"cpu",Val(item.Cpu,"%","0.0"),x0,yy,16,blue,1,2,source:history);
+                ProcessAmount(row+"ram",item.MiB,true,x1,yy,mint,history);
+                ProcessAmount(row+"read",item.ReadBps,false,l+dw*columns[4],yy,white,history);
+                ProcessAmount(row+"write",item.WriteBps,false,l+dw*columns[5],yy,white,history);
             }
             if(count==0)Text(data.now.procs.Count>0?"No matching processes":"Waiting for process data",x+w/2,body+room/2,18,dim,1,1);
             if(full){

@@ -11,6 +11,7 @@ namespace Billy {
     internal partial class Dashboard {
         readonly Stopwatch clock=Stopwatch.StartNew();
         readonly List<Action<float>> traces=new List<Action<float>>();
+        Dictionary<Series,double> boundsNow=new Dictionary<Series,double>(),boundsLast=new Dictionary<Series,double>();
         readonly List<Bitmap> tiles=new List<Bitmap>();
         void ClearTraces(){
             traces.Clear();foreach(var tile in tiles)tile.Dispose();tiles.Clear();
@@ -20,15 +21,19 @@ namespace Billy {
         Size bufferSize;
         bool collecting;
         internal bool dirty=true, allowMotion=true;
-        internal bool Moving {get{return prefs.Smooth&&allowMotion&&!paused&&inspect<0&&(compact||page!=4)&&data.cpu.Count>=2;}}
+        internal bool Moving {get{return prefs.Smooth&&allowMotion&&!paused&&inspect<0&&(compact||page!=4)&&data.cpu.Count>=2&&!double.IsNaN(data.stamps[1]);}}
         internal bool NeedsFrame {get{return Moving && clock.ElapsedMilliseconds<=prefs.Interval*1000+50;}}
-        internal float Progress {get{return !Moving?1:Math.Min(1f,(float)clock.Elapsed.TotalSeconds/prefs.Interval);}}
+        bool finishedWhileInspecting;
+        internal float Progress {get{return !Moving||finishedWhileInspecting?1:Math.Min(1f,(float)clock.Elapsed.TotalSeconds/prefs.Interval);}}
         internal void Accept(Snapshot sample){
             data.Add(sample);
+            var held=boundsLast;boundsLast=boundsNow;boundsNow=held;boundsNow.Clear();
+            if(data.cpu.Count<2)boundsLast.Clear();
             AdvanceReadings();
-            clock.Restart();dirty=true;
+            finishedWhileInspecting=false;clock.Restart();dirty=true;
         }
         internal void ReleaseCache(){
+            boundsLast.Clear();boundsNow.Clear();
             ResetReadings();
             ClearTraces();if(still!=null){still.Dispose();still=null;}
             dirty=true;
@@ -36,6 +41,7 @@ namespace Billy {
         internal void PaintFrame(Graphics target,int width,int height,float progress){
             if(width<1||height<1)return;
             if(!Moving || (long)width*height>16588800){
+                finishedWhileInspecting=true;
                 ReleaseCache();
                 TrackReadings(target,width,height);
                 return;
@@ -74,7 +80,20 @@ namespace Billy {
             if(double.IsNaN(max)||max<=0)max=1;
             float[] ys=new float[n];
             for(int i=0;i<n;i++)ys[i]=y+h-h*(float)Math.Max(0,Math.Min(1,series[i]/max));
+            // The measured series is immutable during a sweep. Transition the
+            // screen scale so a new or departing maximum cannot teleport all
+            // the older points. Both overlaid network lines use the same max.
+            double before;
+            float[] from=null;
+            if(collecting){
+                if(boundsLast.TryGetValue(series,out before)&&before>0&&before!=max){
+                    from=new float[n];
+                    for(int i=0;i<n;i++)from[i]=y+h-h*(float)Math.Max(0,Math.Min(1,series[i]/before));
+                }
+                boundsNow[series]=max;
+            }
             var curve=new TraceCurve(ys,window);
+            if(from!=null)traces.Add(t=>curve.MoveScale(from,ys,FadeWeight(t*prefs.Interval*1000)));
             // Pick a renderer by layout and configured density, not the amount of
             // history filled so far. Keep the same one while inspecting or paused.
             bool dense=h>28&&(page==1||compact||h<40||prefs.History/prefs.Interval>140);
@@ -174,7 +193,7 @@ namespace Billy {
                     var line=points.ToArray();
                     if(fill){
                         using(var area=new GraphicsPath())
-                        using(var brush=new LinearGradientBrush(new PointF(x,y-1),new PointF(x,y+h+2),A(c,98),A(c,9))){
+                        using(var brush=new LinearGradientBrush(new PointF(x,y-1),new PointF(x,y+h+2),A(c,98*c.A/255),A(c,9*c.A/255))){
                             area.AddLines(line);
                             area.AddLine(line[line.Length-1].X,y+h+.5f,line[0].X,y+h+.5f);
                             area.CloseFigure();g.FillPath(brush,area);
