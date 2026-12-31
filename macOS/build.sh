@@ -50,7 +50,7 @@ for side in 16 32 128 256 512; do
     done
 done
 iconutil -c icns "$build/Billy.iconset" -o "$resources/Billy.icns"
-lipo -verify_arch arm64 "$contents/MacOS/BillyMonitor"
+lipo "$contents/MacOS/BillyMonitor" -verify_arch arm64
 if [[ "$tests" = 1 ]]; then
     xcrun swiftc "${flags[@]}" -D TEST Sources/*.swift Tests/*.swift "$build/Readings.o" -o "$build/MonitorTests"
     cp Marble.png "$build"
