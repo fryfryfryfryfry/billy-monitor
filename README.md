@@ -2,7 +2,9 @@
 
 Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**Windows 2.0.0** adds steadier process rows, restores the running window on a second launch and keeps measured history across short gaps. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
+**Windows 2.0.0 preview 1** adds steadier process rows, restores the running window on a second launch and keeps measured history across short gaps. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
+
+Download the [Windows preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). Both are prereleases with no verified publisher.
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |
