@@ -56,6 +56,18 @@ internal static class WindowTests {
         Check(!restore.Retry(temporary,600,true,true),"Do not fight a drag or compact toggle");
         restore.Begin(Rectangle.Empty,temporary);
         Check(!restore.Pending,"New profile uses default placement");
+        var workspace=new Rectangle(2560,0,2560,1392);
+        var full=new Rectangle(2553,0,2574,1399);
+        var usable=MonitorForm.SnapArea(full,workspace,8);
+        Check(MonitorForm.Within(full,usable,MonitorForm.SmallestWindow)==full,"Edge to edge Snap survives reopening");
+        Check(usable.Contains(full),"Delayed screen can restore a window with an invisible frame");
+        Check(MonitorForm.SnapArea(full,workspace,0)==workspace,"Respect a borderless window");
+        Check(MonitorForm.SnapArea(full,new Rectangle(0,0,2560,1392),8)==new Rectangle(0,0,2560,1392),"Absent display stays reachable");
+        Check(MonitorForm.SnapArea(new Rectangle(2553,-1,2574,1400),workspace,8)==workspace,"Caption must remain visible");
+        Check(MonitorForm.SnapArea(new Rectangle(2553,0,2574,1404),workspace,8)==workspace,"Keep controls clear of the taskbar");
+        var half=new Rectangle(-1931,0,982,1051);
+        Check(MonitorForm.SnapArea(half,new Rectangle(-1920,0,1920,1040),12).Contains(half),"Scaled left Snap on negative coordinates");
+        Check(MonitorForm.SnapArea(desired,workspace,8)==workspace,"Floating positions use normal workspace");
         Check(MonitorForm.SmallestWindow.Width<=330,"Narrow Snap zones");
         Check(MonitorForm.UseCompact(new Size(500,1000),false),"Narrow layout");
         Check(MonitorForm.UseCompact(new Size(1800,470),false),"Short layout");

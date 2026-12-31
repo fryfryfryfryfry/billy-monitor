@@ -31,7 +31,7 @@ namespace Billy {
             if(!placement.Retry(Bounds,ticks.ElapsedMilliseconds,WindowState==FormWindowState.Normal,displayChanged))return;
             Rectangle desired=placement.Target;
             var area=Screen.FromRectangle(desired).WorkingArea;
-            if(!area.Contains(desired)&&!displayChanged)return;
+            if(!SnapArea(desired,area,FrameWidth()).Contains(desired)&&!displayChanged)return;
             Place(desired);
             placement.Begin(desired,Bounds);
         }
@@ -68,6 +68,19 @@ namespace Billy {
         internal static Rectangle Fit(Rectangle target,Rectangle area,bool small){
             return Within(target,area,small?new Size(392,300):new Size(960,690));
         }
+        // Windows Snap places the invisible resize frame just outside the
+        // work area. Only allow that narrow overhang, never the title bar.
+        int FrameWidth(){
+            var client=new Size(400,400);
+            return Math.Max(0,(SizeFromClientSize(client).Width-client.Width)/2);
+        }
+        internal static Rectangle SnapArea(Rectangle target,Rectangle area,int frame){
+            if(target.IsEmpty||frame<=0)return area;
+            int left=area.Left-target.Left,right=target.Right-area.Right,bottom=target.Bottom-area.Bottom;
+            if(left>frame||right>frame||bottom>frame||target.Top<area.Top)return area;
+            return Rectangle.FromLTRB(Math.Min(area.Left,target.Left),area.Top,
+                Math.Max(area.Right,target.Right),Math.Max(area.Bottom,target.Bottom));
+        }
         void Place(Rectangle target){
             Rectangle area=target.IsEmpty?Screen.PrimaryScreen.WorkingArea:Screen.FromRectangle(target).WorkingArea;
             MinimumSize=new Size(Math.Min(area.Width,SmallestWindow.Width),Math.Min(area.Height,SmallestWindow.Height));
@@ -76,7 +89,7 @@ namespace Billy {
                 int h=ui.compact?363:Math.Min(1150,area.Height*9/10);
                 target=new Rectangle(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h);
             }
-            Bounds=Within(target,area,MinimumSize);
+            Bounds=Within(target,SnapArea(target,area,FrameWidth()),MinimumSize);
         }
         void Compact(bool small){
             if(ui.compact==small)return;
