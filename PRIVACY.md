@@ -1,6 +1,6 @@
 # Billy Monitor privacy notice for Windows
 
-Updated December 30, 2026
+Updated December 31, 2026
 
 200 IQ, LLC makes Billy Monitor. The Windows app shows you what is using your PC’s resources. **Billy processes readings on your PC. It does not send them to 200 IQ or anyone else.** You can use it offline without an account. The app has no ads or usage tracking.
 
@@ -15,7 +15,7 @@ When you open Billy, it starts sampling automatically. It uses your existing Win
 
 ## What stays on your PC
 
-Billy keeps recent readings and search text in memory for the session. It does not save a monitoring history to disk. It saves preferences such as theme, refresh interval, masking and optional window position in a plain text file under your Windows profile. The portable version uses `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Windows may redirect this file for a packaged installation. Both versions can use an existing file, which may remain after uninstall.
+Billy keeps recent readings and search text in memory for the session. It does not save a monitoring history to disk. It saves preferences such as theme, refresh interval, masking and optional window position in a plain text file under your Windows profile. The portable version uses `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. If the `BILLY_MONITOR_HOME` environment variable names a folder on a local drive, the file is kept there instead. Windows may redirect this file for a packaged installation. Both versions can use an existing file, which may remain after uninstall.
 
 Windows account and file permissions help protect local settings. People with access to your account or screen, administrators and software with sufficient permissions may see information. Windows can also include information from memory in paging files or crash reports.
 

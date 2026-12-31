@@ -2,9 +2,9 @@
 
 Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**Windows 2.0.0 preview 1** adds steadier process rows, restores the running window on a second launch and keeps measured history across short gaps. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
+**Windows 2.1.0 preview 1** uses far less processor time while its window is showing. It repaints only what changed and draws at most 30 frames a second. In one test on a 144 Hz display, a 1,294 by 1,392 window used about 12 seconds of processor time a minute, down from about 45 in 2.0.0. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
 
-Download the [Windows preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). Both are prereleases with no verified publisher.
+Download the [Windows 2.1.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.1.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). Both are prereleases with no verified publisher.
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |
@@ -77,6 +77,8 @@ Use Windows PowerShell or PowerShell 7 from a trusted checkout. The build uses t
 .\build.ps1 -Test
 .\bin\BillyMonitor.exe
 ```
+
+To try a build without touching your saved choices, set the `BILLY_MONITOR_HOME` environment variable to a folder on a local drive before starting it. Billy keeps `preferences.ini` there and treats that copy as a separate instance. An unusable value turns saving off for that run. It never falls back to your real file.
 
 Run `.\benchmark.ps1` for a separate offscreen motion test. It prints JSON with timing percentiles and sample boundary checks. Read [how Windows measurements work](docs/measurements.md), [research and design decisions](docs/research.md), [security notes](SECURITY.md), [release checks](docs/release.md) and [how to contribute](CONTRIBUTING.md).
 

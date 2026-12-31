@@ -4,7 +4,7 @@ For Apple silicon, see [Mac measurements](../macOS/README.md).
 
 ## Sampling and history
 
-In Smooth mode, a display thread waits for the [vertical blanking interval](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/nf-d3dkmthk-d3dkmtwaitforverticalblankevent) on the current monitor. When unavailable, Billy tries [Windows desktop composition](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmflush) and then a timed wait. Only one frame request can be outstanding. If painting falls behind, the next frame follows elapsed time. The app never changes the monitor refresh setting.
+In Smooth mode, a display thread waits for the [vertical blanking interval](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/nf-d3dkmthk-d3dkmtwaitforverticalblankevent) on the current monitor. When unavailable, Billy tries [Windows desktop composition](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmflush) and then a timed wait. Billy draws at most 30 frames a second, so on a faster display it lets some vertical blanks pass between frames. Only one frame request can be outstanding. If painting falls behind, the next frame follows elapsed time. The app never changes the monitor refresh setting.
 
 Only changed readings blend between old and new glyphs. A shared stroke keeps its full opacity. After 380 milliseconds the new value is fully visible. Missing readings, high contrast text, paused values and text snapshots update immediately. A change of units, view or masking clears the transition. Moving to a different process never blends another process's data into its row.
 

@@ -23,7 +23,7 @@ namespace Billy {
                 try {
                     Plot(s,531.107f,786.823f,156.71f,20f,count,100,Color.Cyan,1.45f,true,false);
                     foreach(float t in new[]{0f,.0000001f,.00001f,.00002f,.00003f,.00004f,.00007f,.0005f,.002f,.5f,.9999999f,1f})
-                        foreach(var trace in traces)trace(t);
+                        foreach(var trace in traces)trace.Draw(t);
                     g.Flush(FlushIntention.Sync);
                     return traces.Count==1 && b.GetPixel((int)(687*scale),(int)Math.Round(806.823f*scale)).B>0;
                 }
@@ -42,7 +42,7 @@ namespace Billy {
                 ClearTraces();collecting=moving;
                 Plot(s,20,20,width,height,n,100,Color.Cyan,2f,fill,cursor);
                 collecting=false;
-                foreach(var trace in traces)trace(t);
+                foreach(var trace in traces)trace.Draw(t);
                 g=null;
             }
             return b;

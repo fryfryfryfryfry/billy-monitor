@@ -31,6 +31,14 @@ internal static class PreferencesTests
         Check(!Directory.Exists(folder), "Reading preferences does not create files");
         Check(!new Preferences().Save(null) && !new Preferences().Save("relative"), "No current directory fallback");
         Check(!new Preferences().Save(@"\\invalid.example\share"), "Reject UNC paths");
+        string local = Path.GetPathRoot(folder) + "Example";
+        Check(Preferences.Folder(null, local) == Path.Combine(local, "Billy Monitor") &&
+            Preferences.Folder("", local) == Path.Combine(local, "Billy Monitor"), "Standard folder without an override");
+        Check(Preferences.Folder(folder, local) == folder, "Isolated folder replaces the standard one");
+        foreach (string bad in new[] { "relative", @"\\invalid.example\share", folder + @"\..\other", folder + @"\.",
+            "C:", "|", new String('x', 201) })
+            Check(Preferences.Folder(bad, local) == null, "Unusable override never falls back " + bad);
+        Check(Preferences.Folder(null, "relative") == null && Preferences.HomeVariable == "BILLY_MONITOR_HOME", "No relative standard folder");
 
         var expected = new Rectangle(-1920, -1080, 1460, 1030);
         var p = new Preferences {

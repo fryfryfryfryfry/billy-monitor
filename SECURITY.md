@@ -16,7 +16,7 @@ There is no telemetry, HTTP listener, remote dashboard, remote code loader, auto
 
 ## What persists on Windows
 
-Only display preferences, including optional window geometry, go to `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. The parser accepts a bounded set of settings, rejects oversized input, and ignores arbitrary paths. The app replaces existing settings through a temporary file in the same directory. Storage failures leave session choices usable. A saved choice to show names can make them visible on a future launch. Confirm privacy mode before sharing.
+Only display preferences, including optional window geometry, go to `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. If you set the `BILLY_MONITOR_HOME` environment variable to a folder on a local drive, they go to `preferences.ini` in that folder instead. An unusable value turns saving off for that run. The parser accepts a bounded set of settings, rejects oversized input, and ignores arbitrary paths. The app replaces existing settings through a temporary file in the same directory. Storage failures leave session choices usable. A saved choice to show names can make them visible on a future launch. Confirm privacy mode before sharing.
 
 The app does not save a sensor history. Local administrators, other programs with sufficient access, screenshots, crash dumps and the Windows paging file can still expose information. The F2 snapshot stays open until dismissed. A manual copy to the clipboard leaves the app's control.
 

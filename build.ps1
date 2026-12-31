@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile Billy Monitor.' }
 
     if ($Test) {
-        foreach ($suite in 'ViewTests', 'CurveTests', 'RenderTests', 'WindowTests', 'SensorTests', 'PreferencesTests', 'FadeTests', 'StableTests', 'SessionTests') {
+        foreach ($suite in 'ViewTests', 'CurveTests', 'RenderTests', 'WindowTests', 'SensorTests', 'PreferencesTests', 'FadeTests', 'StableTests', 'SessionTests', 'FrameTests') {
             if ($suite -ne 'ViewTests') { Build-BillyTest $suite }
             & ".\$suite.exe"
             if ($LASTEXITCODE -ne 0) { throw "$suite failed." }

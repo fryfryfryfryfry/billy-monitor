@@ -20,19 +20,33 @@ namespace Billy
         const int SizeLimit = 4096;
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+        // A developer or tester can keep a candidate build away from the saved
+        // choices by naming another local folder in this environment variable.
+        // An unusable value disables saving. It never falls back to the real file.
+        internal const string HomeVariable = "BILLY_MONITOR_HOME";
+        internal static readonly string Home = Environment.GetEnvironmentVariable(HomeVariable);
+
+        internal static string Folder(string home, string standard)
+        {
+            if (String.IsNullOrEmpty(home))
+                return IsLocal(standard) ? Path.Combine(standard, "Billy Monitor") : null;
+            if (home.Length > 200 || home.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !IsLocal(home)) return null;
+            string full = Path.GetFullPath(home);
+            return String.Equals(full, home, StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+
         static string AppFolder()
         {
             try
             {
-                string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-                    Environment.SpecialFolderOption.DoNotVerify);
-                if (!IsLocal(root)) return null;
-                return Path.Combine(root, "Billy Monitor");
+                return Folder(Home, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolderOption.DoNotVerify));
             }
             catch (SecurityException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
             catch (IOException) { return null; }
             catch (ArgumentException) { return null; }
+            catch (NotSupportedException) { return null; }
         }
 
         static bool IsLocal(string path)
