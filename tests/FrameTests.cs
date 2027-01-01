@@ -153,9 +153,9 @@ internal static class FrameTests
                 if (t == filled + 3)
                     t += 4;
                 d.Accept(Sample(t));
-                // The view right after a gap is drawn once from nothing and never
-                // repainted in part. Windows can draw the same text a shade
-                // differently the next time, so only the next sample is compared.
+                // The view right after a gap is never repainted in part. Each
+                // picture starts from nothing, and early in a run Windows can
+                // change a letter by a shade. Compare the next sample instead.
                 if (t < filled || !d.Moving)
                     continue;
                 foreach (float moment in Moments)
