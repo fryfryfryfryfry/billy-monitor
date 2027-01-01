@@ -21,6 +21,7 @@ jobs:
           Set-Location bin
           $flags = '/nologo','/noconfig','/optimize+','/platform:x64','/codepage:65001','/r:System.dll','/r:System.Core.dll','/r:Accessibility.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/win32manifest:..\src\Billy.manifest','/resource:..\LICENSE,LICENSE','/resource:..\art\moonlake.png,moonlake','/resource:..\art\sunlake.png,sunlake','/target:exe','/main:FrameTests'
           & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @flags /out:Probe.exe (Get-ChildItem ..\src\*.cs).FullName ..\tests\Probe.txt
+          if ($LASTEXITCODE) { exit 1 }
           $time = [Diagnostics.Stopwatch]::StartNew(); $n = 0
           while ($time.Elapsed.TotalMinutes -lt 12) { $n++; $o = .\Probe.exe; $o | Where-Object { $_ -notlike 'Frame tests*' } | ForEach-Object { "run $n $_" } }
           "Runs: $n"

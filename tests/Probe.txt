@@ -178,9 +178,10 @@ internal static class FrameTests
     static readonly System.Diagnostics.Stopwatch life = System.Diagnostics.Stopwatch.StartNew();
     static void Track(ref int[] held, int[] now, int width, string label)
     {
-        var at = Enumerable.Range(0, now.Length).Where(i => held[i] != now[i] ).ToArray();
+        var was = held;
+        var at = Enumerable.Range(0, now.Length).Where(i => was[i] != now[i]).ToArray();
         if (at.Length > 0)
-            Console.WriteLine("SHIFT " + label + " " + at.Length + " pixels: " + String.Join(" ", at.Take(6).Select(i => i % width + "," + i / width + ":" + (held[i] & 0xffffff).ToString("x6") + ">" + (now[i] & 0xffffff).ToString("x6"))));
+            Console.WriteLine("SHIFT " + label + " " + at.Length + " pixels: " + String.Join(" ", at.Take(6).Select(i => i % width + "," + i / width + ":" + (was[i] & 0xffffff).ToString("x6") + ">" + (now[i] & 0xffffff).ToString("x6"))));
         held = now;
     }
 
