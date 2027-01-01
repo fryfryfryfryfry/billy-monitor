@@ -46,6 +46,13 @@ function Confirm-TestPackage {
 try {
     Invoke-TestPackage '/i' $msiPath
     Confirm-TestPackage
+    # Exercise the same repair settings as the maintenance wizard.
+    if ((Get-Item -LiteralPath $file).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link.' }
+    if ((Get-FileHash -LiteralPath $file).Hash -ne $sha) { throw 'Test payload changed.' }
+    Remove-Item -LiteralPath $file -ErrorAction Stop
+    Remove-Item -LiteralPath $link -ErrorAction Stop
+    Invoke-TestPackage '/fecmus' $code
+    Confirm-TestPackage
     Invoke-TestPackage '/fa' $code
     Confirm-TestPackage
 } finally {
@@ -55,4 +62,4 @@ if ($ins.ProductState($code) -ne -1) {throw 'Registration remained after uninsta
 foreach ($path in @($link, $dir, $key)) {
     if (Test-Path -LiteralPath $path) {throw 'Installer files or settings remained.'}
 }
-Write-Output 'Billy''s Monitor install, repair and uninstall checks passed.'
+Write-Output 'Billy''s Monitor install, missing file and shortcut recovery, full repair and uninstall checks passed.'

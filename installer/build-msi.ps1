@@ -63,7 +63,7 @@ $defs = @("-dRoot=$root", "-dPayload=$Payload", "-dAssets=$obj", "-dProductCode=
 & (Join-Path $WixBin 'candle.exe') -nologo -wx -arch x64 @defs -out $wixobj (Join-Path $PSScriptRoot 'BillyMonitor.wxs')
 if ($LASTEXITCODE -ne 0) { throw 'WiX compilation failed.' }
 $ext = @('-ext', (Join-Path $WixBin 'WixUIExtension.dll'), '-ext', (Join-Path $WixBin 'WixNetFxExtension.dll'))
-& (Join-Path $WixBin 'light.exe') -nologo @ext -cultures:en-us -spdb -out $msi $wixobj
+& (Join-Path $WixBin 'light.exe') -nologo @ext -loc (Join-Path $PSScriptRoot 'Setup.en-us.wxl') -cultures:en-us -spdb -out $msi $wixobj
 if ($LASTEXITCODE -ne 0) { throw 'WiX linking or validation failed.' }
 if ((Get-FileHash -LiteralPath $Payload).Hash -ne $actual) { throw 'Executable changed while packaging.' }
 Get-FileHash -LiteralPath $msi -Algorithm SHA256

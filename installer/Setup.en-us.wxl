@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WixLocalization xmlns="http://schemas.microsoft.com/wix/2006/localization" Culture="en-us">
+  <String Id="MaintenanceWelcomeDlgTitle">{\WixUI_Font_Bigger}[ProductName] is already installed</String>
+  <String Id="MaintenanceWelcomeDlgDescription">Choose Next to repair or remove [ProductName] for this Windows account. Choose Cancel to leave it installed as it is.</String>
+  <String Id="MaintenanceTypeDlgTitle">{\WixUI_Font_Title}Repair or remove [ProductName]</String>
+  <String Id="MaintenanceTypeDlgDescription">Choose what to do for this Windows account.</String>
+  <String Id="MaintenanceTypeDlgChangeDisabledText">Setup installs the whole app. There are no optional components.</String>
+  <String Id="MaintenanceTypeDlgRepairText">Restore missing app files and the Start menu shortcut. Your preferences stay in place.</String>
+  <String Id="MaintenanceTypeDlgRemoveText">Remove the installed app and its Start menu shortcut. Keep your preferences and portable copies.</String>
+  <String Id="OutOfDiskDlgText">Free up space on the highlighted drives, then try again.</String>
+  <String Id="OutOfRbDiskDlgText">Setup needs more space to undo changes if installation fails. Choose No to free up space and try again.</String>
+  <String Id="OutOfRbDiskDlgText2">Choose Yes to continue without rollback. If setup fails, Windows may be unable to restore your previous installation.</String>
+</WixLocalization>
