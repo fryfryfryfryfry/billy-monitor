@@ -1,6 +1,7 @@
 # Build from a trusted source checkout. No package manager or downloads.
 [CmdletBinding()]
-param([switch] $Test)
+# -Store leaves out the support link, which belongs to the direct downloads.
+param([switch] $Test, [switch] $Store)
 
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -20,6 +21,8 @@ try {
         '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
         '/win32manifest:..\src\Billy.manifest', '/resource:..\LICENSE,LICENSE', '/resource:..\art\moonlake.png,moonlake', '/resource:..\art\sunlake.png,sunlake'
     )
+
+    if ($Store) { $flags += '/define:STORE' }
 
     function Build-BillyTest([string] $Name) {
         & $compiler @flags /target:exe "/main:$Name" "/out:$Name.exe" @sources "..\tests\$Name.cs"

@@ -53,8 +53,8 @@ internal static class SupportTests
                 board.GoTo(page);
                 board.Palette(theme == 1,theme == 2);
                 board.Render(g,1527,1108);
-                Require(board.buttons.ContainsKey("support") == (page == 4), "Settings only");
-                if (page != 4) continue;
+                Require(board.buttons.ContainsKey("support") == (page == 4 && SupportPage.Offered), "Settings in a direct build only");
+                if (page != 4 || !SupportPage.Offered) continue;
                 var area=board.buttons["support"];
                 Require(board.labels["support"].Contains(SupportPage.Description) && board.keys.Contains("support"),
                     "Screen reader disclosure and keyboard focus");

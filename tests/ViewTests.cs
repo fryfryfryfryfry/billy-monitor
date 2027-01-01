@@ -61,6 +61,18 @@ internal static class ViewTests {
         }
         Check(Small(d,16)&&Small(d,20)&&Small(d,24)&&!Small(d,32)&&!Small(d,40),"Small emblem at 24 px and below");
     }
+    // Package icons for the Microsoft Store build, drawn by the same code as Billy.ico.
+    static void StoreIcons(Dashboard d,string folder){
+        Action<string,int> save=(name,size)=>{using(var b=d.Emblem(size))b.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);};
+        foreach(int scale in new[]{100,200}){
+            save("StoreLogo.scale-"+scale,scale/2);
+            save("Square44x44Logo.scale-"+scale,44*scale/100);
+            save("Square150x150Logo.scale-"+scale,150*scale/100);
+        }
+        foreach(int size in new[]{16,24,32,48,256})
+            foreach(string form in new[]{"","_altform-unplated","_altform-lightunplated"})
+                save("Square44x44Logo.targetsize-"+size+form,size);
+    }
     static readonly DateTime start=new DateTime(2026,1,1,19,17,0);
     static string[] tasks={"Canvas Studio","Video Editor","Browser","Desktop Composer","Music Player","Explorer","Search","Streaming Studio","Terminal","Notes","Calendar"};
     static void Sample(Dashboard d,int i,Random rand){
@@ -78,6 +90,7 @@ internal static class ViewTests {
     public static int Main(string[] args){
         using(var d=new Dashboard()){
             if(args.Contains("icon")){using(var s=File.Create("Billy.ico"))d.SaveIcon(s);return 0;}
+            if(args.Length==2&&args[0]=="store"){StoreIcons(d,args[1]);return 0;}
             Emblem(d);
             capture=args.Contains("capture");d.processor="Desktop processor";
             for(int i=0;i<5;i++){d.GoTo(i);Draw(d,960,690);}

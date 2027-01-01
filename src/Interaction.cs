@@ -440,7 +440,8 @@ namespace Billy
                 dialog.Controls.Add(box);
                 if (!summary)
                 {
-                    dialog.Controls.Add(SupportPage.Footer(delegate { SupportPage.Open(dialog); }));
+                    if (SupportPage.Offered)
+                        dialog.Controls.Add(SupportPage.Footer(delegate { SupportPage.Open(dialog); }));
                     dialog.MinimumSize = new Size(360, 310);
                 }
                 Action update = delegate

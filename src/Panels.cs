@@ -112,8 +112,9 @@ namespace Billy
             Pill("motion", prefs.Smooth ? "Motion: Smooth" : "Motion: Steps", l + 344, y + h - 65, 208, 46,
                 prefs.Smooth);
             Pill("defaults", "Reset settings", r, y + h - 65, 174, 46);
-            Pill("support", SupportPage.Title, r + 186, y + h - 65, room - 334, 46, false,
-                SupportPage.Title + " " + SupportPage.Description);
+            if (SupportPage.Offered)
+                Pill("support", SupportPage.Title, r + 186, y + h - 65, room - 334, 46, false,
+                    SupportPage.Title + " " + SupportPage.Description);
             Pill("back", "Done", r + room - 136, y + h - 65, 136, 46, true);
         }
         internal int Peak()

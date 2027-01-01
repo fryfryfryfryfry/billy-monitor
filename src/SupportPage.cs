@@ -9,6 +9,11 @@ namespace Billy
     // Direct download only. No telemetry, deep links, account IDs or dynamic arguments.
     internal static class SupportPage
     {
+#if STORE
+        internal static readonly bool Offered = false;
+#else
+        internal static readonly bool Offered = true;
+#endif
         internal const string Address = "https://200iqworks.com/billy-monitor/#support";
         internal const string Title = "Support " + MonitorForm.ProductTitle + "…";
         internal const string Notice = "Optional support goes to 200 IQ, LLC and buys no extra features.";

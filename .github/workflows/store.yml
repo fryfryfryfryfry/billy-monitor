@@ -1,0 +1,43 @@
+name: Microsoft Store package
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the Store version
+        shell: powershell
+        run: |
+          .\build.ps1 -Store -Test
+          .\installer\build-msix.ps1
+      - name: Install, run, certify and remove the package
+        shell: powershell
+        run: .\installer\test-msix.ps1 -Msix (Get-Item bin\*.msix).FullName -Disposable
+      - name: Draw the listing pictures from sample readings
+        if: always()
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force obj\store\listing | Set-Location
+          ..\..\..\bin\ViewTests.exe capture
+      - name: Keep the package, report and pictures
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: store
+          path: |
+            bin/*.msix
+            obj/store/listing/*.png
+            obj/store/test/*.png
+            obj/store/test/*.xml
+            obj/store/test/*.log
