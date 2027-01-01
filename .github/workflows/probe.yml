@@ -17,11 +17,10 @@ jobs:
       - shell: powershell
         run: |
           (Get-CimInstance Win32_Processor).Name
-          .\build.ps1 -Test
+          .\build.ps1
           Set-Location bin
           $flags = '/nologo','/noconfig','/optimize+','/platform:x64','/codepage:65001','/r:System.dll','/r:System.Core.dll','/r:Accessibility.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/win32manifest:..\src\Billy.manifest','/resource:..\LICENSE,LICENSE','/resource:..\art\moonlake.png,moonlake','/resource:..\art\sunlake.png,sunlake','/target:exe','/main:FrameTests'
           & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @flags /out:Probe.exe (Get-ChildItem ..\src\*.cs).FullName ..\tests\Probe.txt
-          .\Probe.exe 300
-          1..10 | ForEach-Object { .\FrameTests.exe; if ($LASTEXITCODE) { $script:bad++ } }
-          "Fixed test failures: $([int]$bad) of 10"
-          if ($bad) { exit 1 }
+          $time = [Diagnostics.Stopwatch]::StartNew(); $n = 0
+          while ($time.Elapsed.TotalMinutes -lt 12) { $n++; $o = .\Probe.exe; $o | Where-Object { $_ -notlike 'Frame tests*' } | ForEach-Object { "run $n $_" } }
+          "Runs: $n"

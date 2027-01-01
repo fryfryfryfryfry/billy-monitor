@@ -147,7 +147,7 @@ internal static class FrameTests
         using (var surface = Surface(context, screen, width, height))
         {
             int filled = Math.Min(history, 150) + 4;
-            long redrawn = 0, frames = 0;
+            long redrawn = 0, frames = 0; int[] held = null;
             for (int t = 0; t < filled + 5; t++)
             {
                 if (t == filled + 3)
@@ -163,13 +163,25 @@ internal static class FrameTests
                     frames++;
                     d.ForgetFrame();
                     d.PaintFrame(surface.Graphics, width, height, moment);
-                    string difference = Difference(partial, Pixels(surface, width, height), width);
-                    Check(difference == null, name + " at sample " + t + " moment " + moment + " " + difference);
+                    var whole = Pixels(surface, width, height);
+                    string difference = Difference(partial, whole, width);
+                    if (!d.Moving) { if (held == null) held = partial; Track(ref held, partial, width, name + " first draw, moment " + moment); Track(ref held, whole, width, name + " second draw, moment " + moment); }
+                    if (difference == null) { checks++; continue; }
+                    Console.WriteLine("ODD " + name + " sample " + t + " moving " + d.Moving + " moment " + moment + " " + difference + " at " + life.ElapsedMilliseconds + " ms");
                 }
             }
             Check(redrawn > 0, name + " animates");
             Check(redrawn < frames * width * height * 6 / 10, name + " redraws less than the window");
         }
+    }
+
+    static readonly System.Diagnostics.Stopwatch life = System.Diagnostics.Stopwatch.StartNew();
+    static void Track(ref int[] held, int[] now, int width, string label)
+    {
+        var at = Enumerable.Range(0, now.Length).Where(i => held[i] != now[i] ).ToArray();
+        if (at.Length > 0)
+            Console.WriteLine("SHIFT " + label + " " + at.Length + " pixels: " + String.Join(" ", at.Take(6).Select(i => i % width + "," + i / width + ":" + (held[i] & 0xffffff).ToString("x6") + ">" + (now[i] & 0xffffff).ToString("x6"))));
+        held = now;
     }
 
     static void Window()
@@ -202,43 +214,8 @@ internal static class FrameTests
         Check(!new Mover().AtRest(500, 900), "A sweep never rests");
     }
 
-    internal static void Repeat(int page, bool gap, int n)
-    {
-        using (var d = View(page, false, false, 60, true))
-        using (var screen = Graphics.FromHwnd(IntPtr.Zero))
-        using (var context = new BufferedGraphicsContext())
-        using (var surface = Surface(context, screen, Width, Height))
-        {
-            for (int t = 0; t < 67; t++) d.Accept(Sample(t));
-            if (gap) d.Accept(Sample(71));
-            int[] first = null; int bad = 0; var where = new SortedDictionary<string,int>(); var kinds = new Dictionary<int,int>();
-            for (int i = 0; i < n; i++)
-            {
-                d.ForgetFrame();
-                d.PaintFrame(surface.Graphics, Width, Height, 1f);
-                var p = Pixels(surface, Width, Height);
-                if (first == null) { first = p; continue; }
-                string diff = Difference(first, p, Width);
-                if (diff == null) continue;
-                bad++; if (bad <= 12) Console.WriteLine("   draw " + i);
-                for (int k = 0; k < p.Length; k++) if (p[k] != first[k]) { string w = k % Width + "," + k / Width + ":" + first[k].ToString("x") + ">" + p[k].ToString("x"); int c; where.TryGetValue(w, out c); where[w] = c + 1; }
-            }
-            Console.WriteLine("page {0} gap {1} moving {2}: {3} of {4} differ from the first", page, gap, d.Moving, bad, n - 1);
-            foreach (var w in where.Take(30)) Console.WriteLine("   " + w.Key + " x" + w.Value);
-        }
-    }
-
     [STAThread]
-    public static int Main(string[] a)
-    {
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        foreach (int page in new[] { 0, 1, 2, 3 })
-            foreach (bool gap in new[] { true, false })
-                Repeat(page, gap, int.Parse(a[0]));
-        return 0;
-    }
-
-    public static int OldMain()
+    public static int Main()
     {
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         foreach (bool light in new[] { false, true })
