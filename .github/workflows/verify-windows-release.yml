@@ -1,0 +1,86 @@
+name: Verify Billy's Monitor 2.2.2 Windows preview 1 downloads
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'fryfryfryfryfry/billy-monitor' &&
+      github.repository_id == '1518818231' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      github.workflow_ref == 'fryfryfryfryfry/billy-monitor/.github/workflows/verify-windows-release.yml@refs/heads/main' &&
+      github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: Match all three published files against the reviewed Windows release
+        shell: python
+        run: |
+          from hashlib import sha256
+          from http.client import HTTPSConnection
+          from urllib.parse import urlsplit
+
+          base = "/fryfryfryfryfry/billy-monitor/releases/download/v2.2.2-windows.1/"
+          files = (
+              ("BillyMonitor-2.2.2-x64.msi", 4681728,
+               "e0fa1c552bfedf2e2425b05f82f86cece37f72c62a2c031aae8c61d7d7ec41a7"),
+              ("BillyMonitor.exe", 4249088,
+               "060737c95891d75318d8d7976959228e6650b606f79663f7c0cd4ee0374ab65c"),
+              ("SHA256SUMS.txt", 176,
+               "5656ec7386234aba8d7e9881922d81a45c3373f976f7051cec37ddba37d56cef"),
+          )
+
+          def fetch(name, size):
+              host, target = "github.com", base + name
+              for hop in range(2):
+                  client = HTTPSConnection(host, timeout=30)
+                  try:
+                      client.request("GET", target, headers={"User-Agent": "BillyMonitor-release-verification"})
+                      response = client.getresponse()
+                      if response.status == 200:
+                          return response.read(size + 1)
+                      if hop or response.status not in (302, 307):
+                          raise RuntimeError(f"{name} returned HTTP {response.status}")
+                      dest = urlsplit(response.getheader("Location", ""))
+                      if dest.scheme != "https" or dest.netloc != "release-assets.githubusercontent.com":
+                          raise RuntimeError(f"Unexpected download host for {name}")
+                      host, target = dest.netloc, dest.path + "?" + dest.query
+                  finally:
+                      client.close()
+
+          # No checkout, token or executable files are needed for these comparisons.
+          subjects = b""
+          for name, size, expected in files:
+              data = fetch(name, size)
+              actual = sha256(data).hexdigest()
+              if len(data) != size or actual != expected:
+                  raise RuntimeError(f"Size or SHA256 mismatch for {name}")
+              if name == "SHA256SUMS.txt" and data != subjects:
+                  raise RuntimeError("The published checksum file must cover both Windows downloads")
+              subjects += f"{actual}  {name}\n".encode("ascii")
+              print(f"Verified {name} ({size} bytes) SHA256 {actual}")
+
+          with open("verified.sha256", "xb") as output:
+              output.write(subjects)
+
+      - name: Attest the download checks for these exact files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: verified.sha256
+          predicate-type: https://github.com/fryfryfryfryfry/billy-monitor/attestations/windows-release-verification/v1
+          predicate: |
+            {
+              "release": "https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.2.2-windows.1",
+              "verification": "Downloaded all three subjects from this release and checked each size and SHA256 against the values fixed in the workflow. SHA256SUMS.txt matched both binary digests and filenames.",
+              "scope": "File verification only. This workflow did not build or sign the Windows binaries. This statement makes no claim of build provenance or Windows publisher trust."
+            }
+          push-to-registry: false
+          create-storage-record: false
