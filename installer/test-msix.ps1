@@ -93,9 +93,8 @@ try {
     Set-Content -LiteralPath $plain -Value 'Theme=2'
     Add-AppxPackage -Path $copy
     Stop-Billy (Start-Billy $family)
-    "older copy: $((Get-Content -LiteralPath $plain).Count) lines; package copy: $(Test-Path -LiteralPath $private)"
     Get-AppxPackage -Name $id.Name | Remove-AppxPackage
-    Confirm-Result ((Get-Content -LiteralPath $plain) -contains 'Theme=2') 'keeps an older copy''s settings'
+    Confirm-Result ((Get-Content -LiteralPath $plain) -contains 'Theme=2' -and @(Get-Content -LiteralPath $plain).Count -gt 1) 'keeps an older copy''s settings'
 
     # The kit installs the package itself.
     $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
@@ -105,7 +104,7 @@ try {
     & $kit test -appxpackagepath $copy -reportoutputpath $report | Out-Host
     $result = [xml](Get-Content -LiteralPath $report -Raw)
     $result.SelectNodes('//TEST') | ForEach-Object { '{0,-8} {1}' -f $_.RESULT.InnerText, $_.NAME } | Out-Host
-    Confirm-Result ($result.REPORT.OVERALL_RESULT -eq 'PASS') 'Windows App Certification Kit'
+    Confirm-Result (!$result.SelectNodes('//TEST').Where({ $_.RESULT.InnerText -ne 'PASS' }) -and $result.REPORT.OVERALL_RESULT -eq 'PASS') 'Windows App Certification Kit'
 } finally {
     Get-Billy | Stop-Process -ErrorAction SilentlyContinue
     Get-AppxPackage -Name $id.Name | Remove-AppxPackage

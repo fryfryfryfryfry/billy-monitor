@@ -93,6 +93,7 @@ internal static class ViewTests {
             if(args.Length==2&&args[0]=="store"){StoreIcons(d,args[1]);return 0;}
             Emblem(d);
             capture=args.Contains("capture");d.processor="Desktop processor";
+            if(capture)using(var b=d.Emblem(300))b.Save("logo.png",ImageFormat.Png);
             for(int i=0;i<5;i++){d.GoTo(i);Draw(d,960,690);}
             var r=new Random(42);
             for(int i=0;i<=60;i++)Sample(d,i,r);

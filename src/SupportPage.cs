@@ -24,6 +24,7 @@ namespace Billy
         }
         internal static void Open(IWin32Window owner)
         {
+#if !STORE
             try
             {
                 using (Process opened = Process.Start(Destination())) { }
@@ -34,6 +35,7 @@ namespace Billy
             catch (System.Security.SecurityException) { }
             MessageBox.Show(owner, "Windows could not open your browser. You can visit\r\n" + Address,
                 MonitorForm.ProductTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+#endif
         }
         internal static Control Footer(Action launch)
         {
