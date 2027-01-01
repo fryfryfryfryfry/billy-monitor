@@ -33,6 +33,19 @@ On a disposable Windows test account with no prior MSI installation, run the fol
 
 For a release test use the same `-Payload` path as the packaging step. Leave the Mac build and portable downloads in place. Verify the public installer against a separate checksum before changing the website link.
 
+## Microsoft Store package
+
+The Store package is the same app without the support link. It needs Windows 10 version 1903 or later, which includes .NET Framework 4.8. Microsoft signs the package after certification, so the file built here is unsigned. The app has no updater to turn off. The Store delivers updates.
+
+Install the [Windows SDK](https://developer.microsoft.com/windows/downloads/windows-sdk/). Copy the three values from **Product identity** in Partner Center. Without them you get a package for testing.
+
+```powershell
+.\build.ps1 -Store -Test
+.\installer\build-msix.ps1 -Name $name -Publisher $publisher -PublisherDisplayName $displayName
+```
+
+The `Microsoft Store package` workflow also installs the test package on a disposable Windows machine. It opens the app, reads live sensors inside the package, runs the Windows App Certification Kit and removes everything. `test-msix.ps1` trusts a temporary certificate for the whole computer, so never run it on a PC you use.
+
 ## Future versions
 
 Keep the upgrade code, installation path and component GUIDs stable. For each new application version update the version and product code in the build script. Test a real upgrade from the 2.2.0 or 2.2.1 installer, rollback and an attempted downgrade on a clean test account. Earlier portable downloads are independent files.

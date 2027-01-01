@@ -15,7 +15,7 @@ When you open the app, it starts sampling automatically. It uses your existing W
 
 ## What stays on your PC
 
-The app keeps recent readings and search text in memory for the session. It does not save a monitoring history to disk. It saves preferences such as theme, refresh interval, masking and optional window position in a plain text file under your Windows profile. The portable version uses `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. If the `BILLY_MONITOR_HOME` environment variable names a folder on a local drive, the file is kept there instead. Windows may redirect this file for a packaged installation. Both versions can use an existing file, which may remain after uninstall.
+The app keeps recent readings and search text in memory for the session. It does not save a monitoring history to disk. It saves preferences such as theme, refresh interval, masking and optional window position in a plain text file under your Windows profile. The portable version uses `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. If the `BILLY_MONITOR_HOME` environment variable names a folder on a local drive, the file is kept there instead. For a new Microsoft Store installation, Windows keeps the file in the app's own folder and deletes it when you uninstall. If a file from another version is already there, both versions can use it and it may remain after uninstall.
 
 Windows account and file permissions help protect local settings. People with access to your account or screen, administrators and software with sufficient permissions may see information. Windows can also include information from memory in paging files or crash reports.
 
@@ -27,7 +27,7 @@ Windows account and file permissions help protect local settings. People with ac
 
 ## Optional support
 
-Choosing **Support Billy's Monitor** opens [the product page](https://200iqworks.com/billy-monitor/#support) in your default browser. The link includes no device details, readings, process list or account identifier. The website receives a normal browser request. If you choose to tip 200 IQ, LLC, Stripe handles checkout and provides transaction details to the business. The app never takes card information or checks payment status. Tips do not change app features.
+Choosing **Support Billy's Monitor** opens [the product page](https://200iqworks.com/billy-monitor/#support) in your default browser. The link includes no device details, readings, process list or account identifier. The Microsoft Store version leaves this command out. The website receives a normal browser request. If you choose to tip 200 IQ, LLC, Stripe handles checkout and provides transaction details to the business. The app never takes card information or checks payment status. Tips do not change app features.
 
 ## Downloads, updates and public posts
 

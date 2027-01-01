@@ -85,17 +85,27 @@ try {
     Get-Content -LiteralPath $log | Out-Host
     Confirm-Result ((Get-Content -LiteralPath $log -Raw) -match 'passed (\d+) of \1\b') 'live readings inside the package'
 
+    Remove-AppxPackage -Package $package.PackageFullName
+    Confirm-Result (!(Get-AppxPackage -Name $id.Name) -and !(Test-Path -LiteralPath $private)) 'removed with its settings'
+
+    # An older copy's settings file is used in place. Windows leaves it there on removal.
+    [void][IO.Directory]::CreateDirectory((Split-Path $plain))
+    Set-Content -LiteralPath $plain -Value 'Theme=2'
+    Add-AppxPackage -Path $copy
+    Stop-Billy (Start-Billy $family)
+    "older copy: $((Get-Content -LiteralPath $plain).Count) lines; package copy: $(Test-Path -LiteralPath $private)"
+    Get-AppxPackage -Name $id.Name | Remove-AppxPackage
+    Confirm-Result ((Get-Content -LiteralPath $plain) -contains 'Theme=2') 'keeps an older copy''s settings'
+
+    # The kit installs the package itself.
     $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
     $report = Join-Path $work 'certification.xml'
     if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
     & $kit reset | Out-Host
-    & $kit test -packagefullname $package.PackageFullName -reportoutputpath $report | Out-Host
+    & $kit test -appxpackagepath $copy -reportoutputpath $report | Out-Host
     $result = [xml](Get-Content -LiteralPath $report -Raw)
     $result.SelectNodes('//TEST') | ForEach-Object { '{0,-8} {1}' -f $_.RESULT.InnerText, $_.NAME } | Out-Host
     Confirm-Result ($result.REPORT.OVERALL_RESULT -eq 'PASS') 'Windows App Certification Kit'
-
-    Remove-AppxPackage -Package $package.PackageFullName
-    Confirm-Result (!(Get-AppxPackage -Name $id.Name) -and !(Test-Path -LiteralPath $private)) 'removed with its settings'
 } finally {
     Get-Billy | Stop-Process -ErrorAction SilentlyContinue
     Get-AppxPackage -Name $id.Name | Remove-AppxPackage

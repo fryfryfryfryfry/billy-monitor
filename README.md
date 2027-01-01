@@ -6,7 +6,7 @@ Billy's Monitor shows CPU, graphics, memory, storage, network traffic and runnin
 
 [Download Billy's Monitor](https://200iqworks.com/billy-monitor/) or browse [all releases](https://github.com/fryfryfryfryfry/billy-monitor/releases). Earlier previews still show the original name. Check the platform, version and signing information before downloading. Keep SmartScreen and Gatekeeper enabled.
 
-This branch contains the Windows 2.2.2 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
+This branch contains the Windows 2.2.2 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account. The [Microsoft Store package](installer/README.md#microsoft-store-package) is being prepared and is not in the Store yet.
 
 ## Support Billy's Monitor
 
