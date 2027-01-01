@@ -4,6 +4,18 @@ import QuartzCore
 
 extension MonitorTests {
     static func displayLogic() {
+        var requests: [URL] = []
+        let support = SupportCommands { url in
+            requests.append(url)
+            return true
+        }
+        _ = support.body
+        check(requests.isEmpty, "Never open a browser when making the Help menu")
+        check(SupportCommands.title == "Support Billy's Monitor…", "Unexpected support label")
+        support.showSupport()
+        check(requests.count == 1, "Expected one browser request for one user action")
+        check(requests.first?.absoluteString == "https://200iqworks.com/billy-monitor/#support",
+              "The support link must contain only the approved address")
         let clock = FrameClock()
         check(clock.active(moving: true, reduceMotion: false, samples: 2) === clock, "Display clock")
         check(clock.active(moving: true, reduceMotion: true, samples: 2) == nil, "Reduced motion")
@@ -121,6 +133,22 @@ extension MonitorTests {
         // A paused model prevents the sampler from replacing synthetic readings.
         let host = NSHostingView(rootView: Monitor(model: model))
         window.contentView = host
+        check(Monitor.productName == "Billy's Monitor", "Displayed product name changed")
+        window.title = Monitor.productName
+        check(window.title == "Billy's Monitor", "Window title changed")
+        check(Monitor.pulse.representations.contains { $0.pixelsWide == 192 && $0.pixelsHigh == 192 },
+              "Pulse resource missing")
+        func capture(_ name: String) {
+            guard let dir = ProcessInfo.processInfo.environment["BILLY_SNAPSHOTS"] else { return }
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            CATransaction.flush()
+            let frame = host.bounds
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: frame) else { fatalError("Frame not rendered") }
+            host.cacheDisplay(in: frame, to: bitmap)
+            let png = bitmap.representation(using: .png, properties: [:])!
+            try! png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+        }
         func scrollView(in view: NSView) -> NSScrollView? {
             if let scroll = view as? NSScrollView { return scroll }
             for child in view.subviews {
@@ -130,6 +158,11 @@ extension MonitorTests {
         }
         for theme in Appearance.allCases {
             model.theme = theme
+            switch theme {
+            case .system: window.appearance = nil
+            case .light: window.appearance = NSAppearance(named: .aqua)
+            case .dark: window.appearance = NSAppearance(named: .darkAqua)
+            }
             for page in Page.allCases {
                 model.page = page
                 for size in [NSSize(width: 850, height: 545), NSSize(width: 1050, height: 780)] {
@@ -144,14 +177,62 @@ extension MonitorTests {
                     }
                     let viewport = scroll.contentView.bounds
                     check(body.frame.width <= viewport.width + 1 && viewport.height > 0, "Horizontal overflow")
+                    capture("\(theme)-\(page)-\(Int(size.width))")
                     if body.frame.height > viewport.height + 1 {
-                        body.scrollToVisible(NSRect(x: 0, y: body.bounds.maxY - 1, width: 1, height: 1))
-                        check(scroll.documentVisibleRect.maxY >= body.bounds.maxY - 1, "Unreachable last row")
-                        body.scrollToVisible(NSRect(x: 0, y: 0, width: 1, height: 1))
+                        check(model.viewport === scroll, "Page commands have no viewport")
+                        let initial = scroll.documentVisibleRect.minY
+                        model.pageDown()
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+                        let moved = scroll.documentVisibleRect.minY - initial
+                        check(moved > 0, "Page Down did not move")
+                        check(scroll.documentVisibleRect.maxY >= body.bounds.maxY - 1, "Page Down missed the last row")
+                        model.pageDown()
+                        check(scroll.documentVisibleRect.maxY <= body.bounds.maxY + 1, "Page Down past document")
+                        capture("bottom-\(theme)-\(page)-\(Int(size.width))")
+                        model.pageUp()
+                        RunLoop.current.run(until: Date().addingTimeInterval(0.45))
+                        check(abs(scroll.documentVisibleRect.minY - initial) < 1, "Page Up missed the first row")
+                        model.pageUp()
+                        check(scroll.documentVisibleRect.minY >= body.bounds.minY - 1, "Page Up past document")
+                        print("Viewport", theme, page, "down", moved, "back", scroll.documentVisibleRect.minY)
                     }
                 }
             }
         }
+        model.page = .processes
+        model.search = "No match"
+        capture("empty-filter")
+        model.search = ""
+        model.privateMode = true
+        capture("private")
+        model.privateMode = false
+        let unavailable = Dashboard()
+        check(unavailable.processCount == "Waiting for process data" &&
+              unavailable.coreSummary == "Waiting for readings", "Invented startup count")
+        host.rootView = Monitor(model: unavailable)
+        window.setContentSize(NSSize(width: 850, height: 545))
+        capture("starting")
+        let gap = Sample(time: Date(timeIntervalSinceReferenceDate: 780_000_000), cpu: nil, gpu: nil,
+                         memory: nil, disk: nil, download: nil, upload: nil, cores: [], leader: nil)
+        unavailable.accept(Reading(point: gap, processes: [], gpuName: nil, discontinuity: true))
+        unavailable.page = .cores
+        capture("unavailable-cores")
+        unavailable.page = .processes
+        capture("unavailable-processes")
+        let process = ProcessSample(id: 12345, name: String(repeating: "Long application name ", count: 8),
+                                    cpu: 24.2, resident: Format.gib * 29)
+        let point = Sample(time: gap.time.addingTimeInterval(1), cpu: 39.2, gpu: nil, memory: Format.gib * 63,
+                           disk: nil, download: nil, upload: nil, cores: [39.2], leader: process,
+                           memorySize: 96 * Format.gib)
+        unavailable.accept(Reading(point: point, processes: [process], gpuName: "Integrated graphics", discontinuity: false))
+        unavailable.page = .overview
+        check(unavailable.status == "Partial" && unavailable.processCount == "1 readable process" &&
+              unavailable.coreSummary == "1 core", "Partial data or singular labels")
+        capture("partial-long-name")
+        unavailable.page = .timeline
+        capture("timeline-long-name")
+        unavailable.togglePause()
+        window.appearance = nil
         window.contentView = nil
         model.theme = .system
         model.page = .overview

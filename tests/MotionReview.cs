@@ -24,7 +24,7 @@ internal static class MotionReview {
     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
     using(var window=new MonitorForm())
     using(var timer=new Timer{Interval=125}){
-        window.Text="Billy Motion Review";
+        window.Text="Billy's Monitor · Motion review";
         var clock=Stopwatch.StartNew();
         int prev=0;
         timer.Tick+=(o,e)=>{int now=(int)clock.Elapsed.TotalSeconds;while(prev<now&&prev<41)window.DrivePreview(++prev);};

@@ -69,8 +69,13 @@ namespace Billy
             wait.Adapter = 0;
             D3DKMTCloseAdapter(ref adapter);
         }
-        // The charts move about a pixel a frame at this rate. Faster repaints only cost processor time.
-        const int Fastest = 30;
+        // A successful vertical blank already sets the cadence. Only the
+        // software fallback needs a delay. Round to the nearest millisecond.
+        internal static int FallbackDelay(int hz, double elapsed)
+        {
+            if (hz < 2 || hz > 1000) hz = 60;
+            return Math.Max(1, (int)Math.Round(1000.0 / hz - Math.Max(0, elapsed)));
+        }
         readonly object gate = new object();
         readonly Thread thread;
         readonly Action post;
@@ -276,12 +281,10 @@ namespace Billy
                     {
                         if (disposed || current != generation || pending)
                             continue;
-                        if (synced && last != 0 && now - last < Stopwatch.Frequency / Fastest - Stopwatch.Frequency / 1000)
-                            continue;
                         if (!synced)
                         {
                             double elapsed = (now - (last == 0 ? start : last)) * 1000.0 / Stopwatch.Frequency;
-                            int ms = Math.Max(1, (int)(1000.0 / Math.Min(hz, Fastest) - elapsed));
+                            int ms = FallbackDelay(hz, elapsed);
                             if (Monitor.Wait(gate, ms) || disposed || current != generation)
                                 continue;
                         }

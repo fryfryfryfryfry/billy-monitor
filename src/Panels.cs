@@ -22,7 +22,7 @@ namespace Billy
             case "settings":
                 return "Settings and appearance (Ctrl+,)";
             case "pin":
-                return pinned ? "Unpin Billy from the top (P)" : "Keep Billy on top (P)";
+                return pinned ? "Unpin " + MonitorForm.ProductTitle + " from the top (P)" : "Keep " + MonitorForm.ProductTitle + " on top (P)";
             case "period":
                 return "Chart history, " + (prefs.History == 60 ? "1 minute" : (prefs.History / 60) + " minutes") +
                     " (H)";
@@ -88,7 +88,7 @@ namespace Billy
                 l, top, room, Themes, prefs.Theme);
             Choice("start", "Opening page", "Choose your full dashboard at launch.", l, top + step, room, Pages,
                 prefs.StartPage);
-            Choice("layout", "Window", "Switch at any time with M. Press P to keep Billy on top.", l,
+            Choice("layout", "Window", "Press M to switch layouts. Press P to keep this window on top.", l,
                 top + 2 * step, room, new[] { "Dashboard", "Compact" }, prefs.Compact ? 1 : 0);
             Choice("remember", "Remember position", "Reopen on the same display when available.", l, top + 3 * step,
                 room, new[] { "Center", "Remember" }, prefs.Remember ? 1 : 0);
@@ -112,6 +112,8 @@ namespace Billy
             Pill("motion", prefs.Smooth ? "Motion: Smooth" : "Motion: Steps", l + 344, y + h - 65, 208, 46,
                 prefs.Smooth);
             Pill("defaults", "Reset settings", r, y + h - 65, 174, 46);
+            Pill("support", SupportPage.Title, r + 186, y + h - 65, room - 334, 46, false,
+                SupportPage.Title + " " + SupportPage.Description);
             Pill("back", "Done", r + room - 136, y + h - 65, 136, 46, true);
         }
         internal int Peak()
@@ -226,8 +228,8 @@ namespace Billy
         void Compact()
         {
             g.DrawImage(orb, 8, 8, 40, 40);
-            Text("Billy", 51, 27, 22, white, 1);
-            Text(State, 106, 28, 15, State == "Live" ? mint : amber, 1);
+            Text(MonitorForm.ProductTitle, 51, 17, W < 390 ? 15.5f : 17, white, 1);
+            Text(State, 51, 37, 14, State == "Live" ? mint : amber, 1);
             float pinWidth = W >= 443 ? 119 : 38;
             Control("pause", W - 122 - pinWidth, 28, paused);
             Pin(W - 97 - pinWidth, 28, pinWidth);

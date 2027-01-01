@@ -1,9 +1,10 @@
 [CmdletBinding()]
 param(
-    [string] $Root = (Join-Path $PSScriptRoot '.'),
+    [string] $Root,
     [ValidateRange(20,300)] [int] $Frames = 60
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Root) { $Root = $PSScriptRoot }
 $rootPath = (Get-Item -LiteralPath $Root).FullName
 $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $rootPath 'src') -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { $_.FullName })

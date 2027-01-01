@@ -29,33 +29,47 @@ while [[ $# -gt 0 ]]; do
 done
 mkdir -p ../bin
 build="$(mktemp -d ../bin/BillyMac.XXXXXXXX)"
-app="$build/Billy Monitor.app"
+app="$build/Billy's Monitor.app"
 contents="$app/Contents"
 resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$resources" "$build/Billy.iconset"
 target=arm64-apple-macos14.0
 xcrun clang -target "$target" -Wall -Wextra -Werror -O2 -c Sources/Readings.c -o "$build/Readings.o"
-flags=(-target "$target" -swift-version 5 -O -import-objc-header Sources/Readings.h)
+flags=(-target "$target" -swift-version 6 -warnings-as-errors -O -import-objc-header Sources/Readings.h)
 xcrun swiftc "${flags[@]}" Sources/*.swift "$build/Readings.o" -o "$contents/MacOS/BillyMonitor"
 cp Info.plist "$contents"
 plutil -lint "$contents/Info.plist"
-cp Marble.png ../LICENSE PrivacyInfo.xcprivacy "$resources"
+for field in CFBundleName CFBundleDisplayName; do
+    [[ "$(plutil -extract "$field" raw "$contents/Info.plist")" == "Billy's Monitor" ]]
+done
+[[ "$(plutil -extract CFBundleIdentifier raw "$contents/Info.plist")" == com.200iqworks.billymonitor ]]
+[[ "$(plutil -extract CFBundleExecutable raw "$contents/Info.plist")" == BillyMonitor ]]
+cp Pulse192.png ../LICENSE PrivacyInfo.xcprivacy "$resources"
 plutil -lint "$resources/PrivacyInfo.xcprivacy"
 for side in 16 32 128 256 512; do
     for factor in 1 2; do
         suffix=""
         if [[ "$factor" = 2 ]]; then suffix="@2x"; fi
         size=$((side * factor))
-        sips -z "$size" "$size" Marble.png --out "$build/Billy.iconset/icon_${side}x${side}${suffix}.png" >/dev/null
+        icon="$build/Billy.iconset/icon_${side}x${side}${suffix}.png"
+        if [[ "$size" -le 32 || "$size" -eq 1024 ]]; then
+            cp "Pulse$size.png" "$icon"
+        else
+            sips -z "$size" "$size" Pulse1024.png --out "$icon" >/dev/null
+        fi
     done
 done
 iconutil -c icns "$build/Billy.iconset" -o "$resources/Billy.icns"
 lipo "$contents/MacOS/BillyMonitor" -verify_arch arm64
 if [[ "$tests" = 1 ]]; then
     xcrun swiftc "${flags[@]}" -D TEST Sources/*.swift Tests/*.swift "$build/Readings.o" -o "$build/MonitorTests"
-    cp Marble.png "$build"
+    cp Pulse192.png "$build"
     "$build/MonitorTests"
 fi
+# A private staging directory may have set a restrictive umask.
+find "$app" -type d -exec chmod 0755 {} +
+find "$app" -type f -exec chmod 0644 {} +
+chmod 0755 "$contents/MacOS/BillyMonitor"
 if [[ -n "$identity" ]]; then
     codesign --sign "$identity" --options runtime --timestamp "$app"
     codesign --display --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
@@ -63,5 +77,7 @@ if [[ -n "$identity" ]]; then
 else
     codesign --sign - --options runtime --timestamp=none "$app"
 fi
+chmod 0755 "$contents/_CodeSignature"
+chmod 0644 "$contents/_CodeSignature/CodeResources"
 codesign --verify --strict --verbose=2 "$app"
 printf 'Built %s\n' "$app"

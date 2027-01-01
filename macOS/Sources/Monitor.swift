@@ -39,7 +39,7 @@ struct WindowLevel: NSViewRepresentable {
             let hz = Float(screen.maximumFramesPerSecond)
             link.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, hz), maximum: hz, preferred: hz)
         }
-        deinit { link?.invalidate() }
+        isolated deinit { link?.invalidate() }
         private func apply() {
             let level: NSWindow.Level = pinned ? .floating : .normal
             if let window, window.level != level { window.level = level }
@@ -53,7 +53,35 @@ struct WindowLevel: NSViewRepresentable {
     static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.clock = nil }
 }
 
+// Resolve the view from inside this particular document, without capturing a
+// text field's editor, another window or an unrelated scroll view.
+struct ScrollAnchor: NSViewRepresentable {
+    let model: Dashboard
+    final class Marker: NSView {
+        weak var model: Dashboard?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil { model?.viewport = enclosingScrollView }
+        }
+    }
+    func makeNSView(context: Context) -> Marker {
+        let marker = Marker()
+        marker.model = model
+        return marker
+    }
+    func updateNSView(_ view: Marker, context: Context) {
+        view.model = model
+        if let scroll = view.enclosingScrollView { model.viewport = scroll }
+    }
+}
+
 struct Monitor: View {
+    static let productName = "Billy's Monitor"
+    static let pulse: NSImage = {
+        guard let file = Bundle.main.url(forResource: "Pulse192", withExtension: "png"),
+              let image = NSImage(contentsOf: file) else { return NSApplication.shared.applicationIconImage }
+        return image
+    }()
     @ObservedObject var model: Dashboard
     @ViewState private var clock = FrameClock()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,9 +89,9 @@ struct Monitor: View {
         let live = clock.active(moving: model.animation, reduceMotion: reduceMotion, samples: model.history.count)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image("Marble").resizable().scaledToFit().frame(width: 38, height: 38)
+                Image(nsImage: Self.pulse).resizable().scaledToFit().frame(width: 38, height: 38)
                     .accessibilityHidden(true)
-                Text("Billy").font(.title.bold())
+                Text(verbatim: Self.productName).font(.title.bold()).fixedSize()
                 Divider().frame(height: 23)
                 Picker("View", selection: $model.page) {
                     ForEach(Page.allCases, id: \.self) { page in Text(page.rawValue).tag(page) }
@@ -72,7 +100,7 @@ struct Monitor: View {
                 Circle().fill(model.status == "Live" ? Color.green : model.status == "Starting" ? Color.secondary : Color.orange)
                     .frame(width: 7, height: 7).accessibilityHidden(true)
                 Text(model.status)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.monitorDetail)
                 Picker("History", selection: Binding(get: { model.duration }, set: { model.setDuration($0) })) {
                     ForEach([60, 300, 900], id: \.self) { Text("\($0 / 60) min").tag($0) }
                 }.labelsHidden().frame(width: 88)
@@ -80,15 +108,15 @@ struct Monitor: View {
             .padding(.horizontal, 18).padding(.vertical, 10)
             Divider()
             ScrollView {
-                Panels(model: model).padding(16)
+                Panels(model: model).padding(16).background(ScrollAnchor(model: model))
             }
             Divider()
             HStack {
-                Readout("\(model.rows.count) readable processes", alignment: .leading)
+                Readout(model.processCount, alignment: .leading)
                 Spacer()
                 if model.privateMode { Label("Private", systemImage: "eye.slash") }
-                Readout("Sampled " + Format.time(model.last?.time))
-            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
+                if let latest = model.last { Readout("Sampled " + Format.time(latest.time)) }
+            }.font(.callout).foregroundStyle(Color.monitorDetail).padding(.horizontal, 18).padding(.vertical, 8)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -105,6 +133,7 @@ struct Monitor: View {
         }
         .environment(\.liveClock, live)
         .background(WindowLevel(pinned: model.pinned, clock: live))
+        .background(Color(nsColor: .windowBackgroundColor))
         .frame(minWidth: 850, minHeight: 545)
         .preferredColorScheme(model.theme.scheme)
         .onChange(of: model.privateMode) { _, hidden in if hidden { model.search = "" } }
@@ -124,18 +153,41 @@ struct DisplayOptions: View {
     }
 }
 
+/// A deliberate Help menu action. The browser receives a fixed public link.
+@MainActor
+struct SupportCommands: Commands {
+    static let title = "Support \(Monitor.productName)…"
+    static let destination = URL(string: "https://200iqworks.com/billy-monitor/#support")!
+    var open: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+
+    func showSupport() {
+        guard !open(Self.destination) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Couldn’t open the support page"
+        alert.informativeText = "Open this address in your browser.\n\n" + Self.destination.absoluteString
+        alert.runModal()
+    }
+
+    var body: some Commands {
+        CommandGroup(after: .help) {
+            Button(action: showSupport) { Text(verbatim: Self.title) }
+                .accessibilityHint("Opens optional support for 200 IQ, LLC in your default browser.")
+        }
+    }
+}
+
 #if !TEST
 @main
 struct BillyMonitor: App {
-    @StateObject private var model = Dashboard()
+    @StateObject private var model = Dashboard(preferences: .standard)
 
     var body: some Scene {
-        Window("Billy Monitor", id: "monitor") {
+        Window(Monitor.productName, id: "monitor") {
             Monitor(model: model)
         }
         .defaultSize(width: 1050, height: 780)
         .commands {
-            CommandMenu("Monitor") {
+            CommandMenu("Controls") {
                 Button(model.paused ? "Resume" : "Pause") { model.togglePause() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                 Toggle("Keep on top", isOn: $model.pinned)
@@ -148,8 +200,12 @@ struct BillyMonitor: App {
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.command])
                 }
                 Divider()
+                Button("Page Up") { model.pageUp() }.keyboardShortcut(.pageUp, modifiers: [])
+                Button("Page Down") { model.pageDown() }.keyboardShortcut(.pageDown, modifiers: [])
+                Divider()
                 DisplayOptions(model: model)
             }
+            SupportCommands()
         }
     }
 }

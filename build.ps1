@@ -5,7 +5,7 @@ param([switch] $Test)
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
-    throw 'Billy Monitor requires Windows x64 with .NET Framework 4.8.'
+    throw 'Billy''s Monitor requires Windows x64 with .NET Framework 4.8.'
 }
 
 $output = Join-Path $PSScriptRoot 'bin'
@@ -34,10 +34,10 @@ try {
     }
 
     & $compiler @flags /target:winexe /win32icon:Billy.ico /out:BillyMonitor.exe @sources
-    if ($LASTEXITCODE -ne 0) { throw 'Could not compile Billy Monitor.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Could not compile Billy''s Monitor.' }
 
     if ($Test) {
-        foreach ($suite in 'ViewTests', 'CurveTests', 'RenderTests', 'WindowTests', 'SensorTests', 'PreferencesTests', 'FadeTests', 'StableTests', 'SessionTests', 'FrameTests') {
+        foreach ($suite in 'ViewTests', 'CurveTests', 'RenderTests', 'WindowTests', 'SensorTests', 'PreferencesTests', 'FadeTests', 'StableTests', 'SessionTests', 'FrameTests', 'SupportTests') {
             if ($suite -ne 'ViewTests') { Build-BillyTest $suite }
             & ".\$suite.exe"
             if ($LASTEXITCODE -ne 0) { throw "$suite failed." }

@@ -92,14 +92,14 @@ internal static class ViewTests {
                 for(int i=0;i<5;i++){
                     d.GoTo(i);
                     if(i==3)d.selected=d.Peak();
-                    Draw(d,1527,1108,prefix+i);Draw(d,960,690);Draw(d,1920,1080);
+                    Draw(d,1527,1108,prefix+i);Draw(d,960,690,prefix+i+"small");Draw(d,1920,1080,prefix+i+"wide");
                 }
-                d.compact=true;Draw(d,490,324,prefix+"mini");Draw(d,392,260);d.compact=false;
+                d.compact=true;Draw(d,490,324,prefix+"mini");Draw(d,392,260,prefix+"compact");Draw(d,314,240,prefix+"narrow");d.compact=false;
             }
             d.prefs.Theme=2;d.Palette(true,false);Check(!d.light,"Dark override");
             d.prefs.Theme=1;d.Palette(false,false);Check(d.light,"Light override");
             d.Palette(false,true);Check(d.highContrast,"Contrast override");
-            d.GoTo(0);Draw(d,1527,1108);
+            d.GoTo(0);Draw(d,1527,1108,"contrast");
             var rect=d.buttons["chart.cpu"];
             Check(d.InspectIndex("chart.cpu",rect.Left*d.scale)==60&&d.InspectIndex("chart.cpu",rect.Right*d.scale)==0,"Timeline bounds");
             d.prefs.HideNames=true;Check(!d.Summary().Contains("Video Editor")&&!d.Summary().Contains("Canvas Studio")&&!d.Summary().Contains("4402"),"Private summary");

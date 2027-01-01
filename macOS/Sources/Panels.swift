@@ -1,5 +1,14 @@
 import SwiftUI
 
+extension Color {
+    // Keep quiet labels readable on both control and window backgrounds.
+    static let monitorDetail = Color(nsColor: NSColor(name: nil) { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return NSColor(srgbRed: dark ? 0.74 : 0.29, green: dark ? 0.78 : 0.33,
+                       blue: dark ? 0.83 : 0.38, alpha: 1)
+    })
+}
+
 enum Ink {
     case cpu, gpu, memory, storage, network
     func color(_ scheme: ColorScheme) -> Color {
@@ -47,7 +56,7 @@ struct ChartPanel: View {
                         .lineLimit(1).minimumScaleFactor(0.65)
                 }
                 graph.frame(height: height)
-                Readout(note, alignment: .leading).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Readout(note, alignment: .leading).font(.callout).foregroundStyle(Color.monitorDetail).lineLimit(1).truncationMode(.middle)
                     .help(note)
             }
         }
@@ -86,20 +95,25 @@ struct Panels: View {
         return VStack(spacing: 12) {
             HStack(spacing: 12) {
                 ChartPanel(title: "CPU", symbol: "cpu", color: cpu, value: Format.percent(latest?.cpu),
-                           note: "\(latest?.cores.count ?? 0) cores     " + range(\.cpu), graph: graph(cpu, 100, \.cpu))
+                           note: latest?.cpu == nil ? model.coreSummary : model.coreSummary + "     " + range(\.cpu),
+                           graph: graph(cpu, 100, \.cpu))
                 ChartPanel(title: "GPU", symbol: "display", color: gpu, value: Format.percent(latest?.gpu),
-                           note: gpuInfo + "     " + (latest?.gpu == nil ? "Utilization unavailable" : range(\.gpu)),
+                           note: latest == nil ? "Waiting for readings" :
+                              gpuInfo + "     " + (latest?.gpu == nil ? "Utilization unavailable" : range(\.gpu)),
                            graph: graph(gpu, 100, \.gpu))
             }
             HStack(spacing: 12) {
                 ChartPanel(title: "Memory", symbol: "memorychip", color: memory, value: Format.space(latest?.memory),
-                           note: "Estimated use of " + Format.space(latest?.memorySize, decimals: 0),
+                           note: latest == nil ? "Waiting for readings" :
+                              "Estimated use of " + Format.space(latest?.memorySize, decimals: 0),
                            graph: graph(memory, ram, \.memory), height: 46)
                 ChartPanel(title: "Storage", symbol: "internaldrive", color: disk, value: Format.space(latest?.disk, decimals: 0),
-                           note: "Used of " + Format.space(latest?.diskSize, decimals: 0),
+                           note: latest == nil ? "Waiting for readings" : (latest?.diskSize == nil ?
+                              "Disk space unavailable" : "Used of " + Format.space(latest?.diskSize, decimals: 0)),
                            graph: graph(disk, capacity, \.disk), height: 46)
                 ChartPanel(title: "Download", symbol: "arrow.down.circle", color: network,
-                           value: Format.speed(latest?.download), note: "Upload   " + Format.speed(latest?.upload),
+                           value: Format.speed(latest?.download), note: latest == nil ?
+                              "Waiting for readings" : "Upload   " + Format.speed(latest?.upload),
                            graph: graph(network, maxRate, \.download), height: 46)
             }
             Panel {
@@ -108,9 +122,10 @@ struct Panels: View {
                         Label("Top processes", systemImage: "list.bullet").font(.headline)
                         Spacer()
                         Button("View all") { model.page = .processes }
-                            .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                            .buttonStyle(.plain).foregroundStyle(cpu)
                     }
-                    ProcessList(rows: Array(model.rows.prefix(5)), hidden: model.privateMode)
+                    ProcessList(rows: Array(model.rows.prefix(5)), hidden: model.privateMode,
+                                missing: model.last == nil ? "Waiting for readings" : "Process data unavailable")
                 }
             }
         }
@@ -150,9 +165,10 @@ struct Panels: View {
                     Button("Now") { if model.paused { model.togglePause() } }.disabled(!model.paused)
                     Spacer()
                     if let leader = current?.leader {
-                        Text(model.privateMode ? "Private process" : leader.name).lineLimit(1).foregroundStyle(.secondary)
+                        Text(model.privateMode ? "Private process" : leader.name).lineLimit(1).foregroundStyle(Color.monitorDetail)
+                            .help(model.privateMode ? "Private process" : leader.name)
                         Readout(Format.percent(leader.cpu) + " CPU").id(leader.id)
-                            .lineLimit(1).foregroundStyle(.secondary)
+                            .lineLimit(1).foregroundStyle(Color.monitorDetail)
                     }
                 }
                 Divider()
@@ -174,7 +190,13 @@ struct Panels: View {
     @ViewBuilder var body: some View {
         switch model.page {
         case .overview: overview
-        case .cores: cores
+        case .cores:
+            if model.last?.cores.isEmpty != false {
+                ContentUnavailableView(model.last == nil ? "Waiting for readings" : "Core readings unavailable",
+                                       systemImage: "cpu")
+            } else {
+                cores
+            }
         case .timeline: timeline
         case .processes:
             Panel {
@@ -190,7 +212,9 @@ struct Panels: View {
                             Text("Memory").tag(true)
                         }.pickerStyle(.segmented).fixedSize()
                     }
-                    ProcessList(rows: model.processes, hidden: model.privateMode)
+                    ProcessList(rows: model.processes, hidden: model.privateMode,
+                                missing: model.last == nil ? "Waiting for readings" :
+                                    (model.rows.isEmpty ? "Process data unavailable" : "No matching processes"))
                 }
             }
         }
@@ -200,6 +224,7 @@ struct Panels: View {
 struct ProcessList: View {
     let rows: [ProcessSample]
     let hidden: Bool
+    let missing: String
     var body: some View {
         VStack(spacing: 3) {
             HStack {
@@ -207,18 +232,20 @@ struct ProcessList: View {
                 if !hidden { Text("PID").frame(width: 76, alignment: .trailing) }
                 Text("CPU share").frame(width: 122, alignment: .trailing)
                 Text("Resident memory").frame(width: 142, alignment: .trailing)
-            }.font(.callout).foregroundStyle(.secondary)
+            }.font(.callout).foregroundStyle(Color.monitorDetail)
             Divider()
-            if rows.isEmpty { Text("No matching processes").foregroundStyle(.secondary).padding() }
+            if rows.isEmpty { Text(missing).foregroundStyle(Color.monitorDetail).padding() }
             LazyVStack(spacing: 0) {
                 ForEach(rows) { row in
                     HStack {
                         Text(hidden ? "Private process" : row.name).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if !hidden { Text(String(row.id)).foregroundStyle(.secondary).frame(width: 76, alignment: .trailing) }
+                            .help(hidden ? "Private process" : row.name)
+                        if !hidden { Text(String(row.id)).foregroundStyle(Color.monitorDetail).frame(width: 76, alignment: .trailing) }
                         Readout(Format.percent(row.cpu)).frame(width: 122, alignment: .trailing)
                         Readout(Format.number(row.resident / 1_048_576) + " MiB").frame(width: 142, alignment: .trailing)
                     }.monospacedDigit().frame(height: 27)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }

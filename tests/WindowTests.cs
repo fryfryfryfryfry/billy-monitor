@@ -17,6 +17,13 @@ internal static class WindowTests {
             d.compact=compact;d.pinned=pinned;
             d.Palette(theme==1,theme==2);
             d.Render(g,width,height);
+            Check(MonitorForm.ProductTitle=="Billy's Monitor","Official window title");
+            Check(d.Label("pin").Contains(MonitorForm.ProductTitle),"Accessible pin name");
+            using(var font=new Font("Segoe UI Semibold",compact?(width/d.scale<390?15.5f:17f):25f,GraphicsUnit.Pixel))
+            using(var format=StringFormat.GenericTypographic) {
+                float right=(compact?51:84)+g.MeasureString(MonitorForm.ProductTitle,font,1000,format).Width;
+                Check(right+4<=(compact?d.buttons["pause"].Left:271f),"Full product name has room");
+            }
             Check(d.HeaderDrag(new Point((int)(30*d.scale),(int)(28*d.scale))),"Logo drag");
             Check(d.HeaderDrag(new Point((int)(82*d.scale),(int)(27*d.scale))),"Name drag");
             Check(d.HeaderDrag(new Point((int)(169*d.scale),(int)(28*d.scale))),"Empty space drag");

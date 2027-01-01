@@ -9,18 +9,19 @@ using System.Reflection;
 using Microsoft.Win32;
 using System.IO;
 
-[assembly:AssemblyTitle("Billy Monitor")]
-[assembly:AssemblyProduct("Billy Monitor")]
+[assembly:AssemblyTitle("Billy's Monitor")]
+[assembly:AssemblyProduct("Billy's Monitor")]
 [assembly:AssemblyDescription("Local resource monitor for Windows")]
 [assembly:AssemblyCompany("200 IQ, LLC")]
-[assembly:AssemblyVersion("2.2.0.0")]
-[assembly:AssemblyFileVersion("2.2.0.0")]
-[assembly:AssemblyInformationalVersion("2.2.0")]
+[assembly:AssemblyVersion("2.2.2.0")]
+[assembly:AssemblyFileVersion("2.2.2.0")]
+[assembly:AssemblyInformationalVersion("2.2.2")]
 
 namespace Billy
 {
     internal sealed partial class MonitorForm : Form
     {
+        internal const string ProductTitle = "Billy's Monitor";
         readonly Dashboard ui = new Dashboard();
         Preferences prefs
         {
@@ -137,7 +138,7 @@ namespace Billy
             ui.GoTo(prefs.StartPage);
             interval = ui.data.Interval = prefs.Interval;
             includeGpu = prefs.ShowGpu;
-            Text = Preferences.Preview ? "Billy Monitor · Motion preview" : "Billy Monitor";
+            Text = Preferences.Preview ? ProductTitle + " · Motion preview" : ProductTitle;
             AccessibleName = Text;
             // The title bar shows the small icon, the taskbar and Alt-Tab the big one, each drawn at its own size.
             Icon = ui.WindowIcon(SystemInformation.SmallIconSize.Width, SystemInformation.IconSize.Width);

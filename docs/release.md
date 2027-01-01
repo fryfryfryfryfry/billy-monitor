@@ -5,7 +5,7 @@ Run these checks on the candidate you intend to distribute. Keep development bui
 ## Windows
 
 1. In a clean checkout, run `.\build.ps1 -Test` and `.\benchmark.ps1`. Check the failure list, sample boundaries, frame time distribution and long history. Timing depends on the computer and current workload.
-2. Open the application as a normal user. Drag the system title bar and the Billy header, resize from each edge, maximize and restore. Try different display scales and unplug a secondary monitor. Verify that the window returns to a visible area.
+2. Open the application as a normal user. Drag the system title bar and the app header, resize from each edge, maximize and restore. Try different display scales and unplug a secondary monitor. Verify that the window returns to a visible area.
 3. Check [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) with the maximize button and `Win+Z` on a supported Windows 11 desktop. Test a narrow zone. Confirm that buttons remain reachable as the monitor changes layout.
 4. Check the pin button, `P` and the window menu. Switch to another ordinary window. Confirm the monitor stays above it while pinned and returns to normal stacking when unpinned. Check the setting again after relaunch.
 5. Test System, Light, Dark, high contrast, keyboard navigation and a screen reader. Inspect a peak, a flat period and missing data. Confirm pause and reduced motion stop the sweep. Check privacy mode and the text snapshot.

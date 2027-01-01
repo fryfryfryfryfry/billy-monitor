@@ -7,7 +7,7 @@ enum MonitorTests {
     static var checks = 0
     static func check(_ ok: Bool, _ detail: String) {
         guard ok else {
-            print("Monitor test failed: " + detail)
+            print("Billy's Monitor test failed: " + detail)
             exit(1)
         }
         checks += 1
@@ -98,6 +98,53 @@ enum MonitorTests {
         check(Meter.share(later, process, seconds: 1, cores: 4) == nil, "PID reuse")
     }
 
+    static func relaunchAndGaps() {
+        let domain = "com.200iqworks.billymonitor.tests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let model = Dashboard(preferences: defaults)
+        check(model.smooth && !model.pinned && !model.privateMode && model.theme == .system, "First launch")
+        model.pinned = true
+        model.smooth = false
+        model.theme = .dark
+        model.privateMode = true
+        model.byMemory = true
+        model.search = "Sensitive filter"
+        model.setDuration(300)
+        model.setDuration(0)
+        model.accept(mock(1, cpu: 99))
+        model.togglePause()
+        model.togglePause()
+        let next = mock(2, cpu: nil)
+        model.accept(Reading(point: next.point, processes: next.processes, gpuName: nil, discontinuity: true))
+        model.accept(mock(3, cpu: 14))
+        check(model.history.count == 3 && model.history.first?.cpu == 99, "Lost peak on resume")
+        let segments = Trace.runs(model.history, \.memory)
+        check(segments.map(\.count) == [1, 2], "Line drawn across a brief pause")
+        let pair = Array(model.history.prefix(2))
+        let window = PlotWindow(samples: pair, seconds: 60, frame: next.point.time, moving: true)
+        check(window.progress == 1 && window.right == next.point.time.timeIntervalSinceReferenceDate,
+              "Clock animated through an unobserved interval")
+        model.peak()
+        check(model.current?.cpu == 99, "Peak missing from Timeline")
+        let reopened = Dashboard(preferences: defaults)
+        check(reopened.privateMode && reopened.pinned && !reopened.smooth, "Privacy, pin or motion lost")
+        check(reopened.theme == .dark && reopened.byMemory && reopened.duration == 300, "Display options lost")
+        check(reopened.search.isEmpty && reopened.history.isEmpty && reopened.rows.isEmpty &&
+              !reopened.paused && reopened.selected == nil, "Session state leaked to next launch")
+        check(Set(defaults.persistentDomain(forName: domain)!.keys) ==
+              ["historySeconds", "pinned", "smooth", "sortByMemory", "hideProcesses", "appearance"],
+              "Unexpected saved data")
+        defaults.set(9999, forKey: "historySeconds")
+        defaults.set("Other", forKey: "appearance")
+        let restored = Dashboard(preferences: defaults)
+        check(restored.duration == 60 && restored.theme == .system, "Invalid preferences accepted")
+        model.accept(mock(0, cpu: 10))
+        check(model.history.count == 1, "Invalid time order after clock reversal")
+        model.accept(mock(1200, cpu: 11))
+        check(model.history.count == 1, "Expired sample after wake")
+    }
+
     static func panels() throws {
         let model = Dashboard()
         check(model.status == "Starting", "Starting status")
@@ -154,6 +201,7 @@ enum MonitorTests {
         curves()
         displayLogic()
         meters()
+        relaunchAndGaps()
         try panels()
         let sampler = Sampler()
         let a = await sampler.next(generation: 0)
@@ -166,6 +214,6 @@ enum MonitorTests {
         check(b.point.memory != nil && b.point.disk != nil, "Memory and disk")
         check(!b.processes.isEmpty, "Readable process table")
         print("Live counters available. GPU \(b.point.gpu != nil). Network \(b.point.download != nil).")
-        print("Monitor tests passed: \(checks)")
+        print("Billy's Monitor tests passed: \(checks)")
     }
 }

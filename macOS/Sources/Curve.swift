@@ -8,7 +8,8 @@ struct PlotWindow {
         let start = samples.first?.time.timeIntervalSinceReferenceDate ?? 0
         let end = samples.last?.time.timeIntervalSinceReferenceDate ?? start
         let previous = samples.dropLast().last?.time.timeIntervalSinceReferenceDate ?? end
-        progress = moving ? min(1, max(0, frame.timeIntervalSinceReferenceDate - end)) : 1
+        let continuous = samples.last?.breakBefore != true && end > previous && end - previous <= 2.5
+        progress = moving && continuous ? min(1, max(0, frame.timeIntervalSinceReferenceDate - end)) : 1
         right = previous + (end - previous) * progress
         span = max(10, min(Double(seconds), right - start))
     }
@@ -85,7 +86,7 @@ struct Trace {
             let x = sample.time.timeIntervalSinceReferenceDate
             let y = value(sample)
             let breakTime = line.last.map { x <= $0.x || x - $0.x > 2.5 } ?? false
-            if y?.isFinite != true || breakTime {
+            if y?.isFinite != true || breakTime || sample.breakBefore {
                 if !line.isEmpty { result.append(line); line = [] }
             }
             if let y, y.isFinite { line.append(Point(x: x, y: y)) }

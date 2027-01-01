@@ -258,12 +258,12 @@ namespace Billy
             Box(0, 0, W, head, 0, bar);
             Line(0, head, W, head, line);
             g.DrawImage(orb, 18, 9, 58, 58);
-            Text("Billy", 84, 36, 34, white, 1);
-            Line(169, 24, 169, 53, line, 1.6f);
-            float start = 240 + (W - 1400) * .45f;
+            Text(MonitorForm.ProductTitle, 84, 36, 25, white, 1);
+            Line(271, 24, 271, 53, line, 1.6f);
+            float start = 349 + (W - 1400) * .45f;
             for (int i = 0; i < 4; i++)
             {
-                float x = start + i * 144;
+                float x = start + i * 134;
                 Bind("page" + i, x - 66, 10, 132, 62, Pages[i]);
                 Text(Pages[i], x, 38, 17.5f, page == i ? white : hover == "page" + i ? blue : dim, 1, 1);
                 if (page == i)

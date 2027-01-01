@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 enum Page: String, CaseIterable {
     case overview = "Overview"
@@ -21,27 +22,67 @@ enum Appearance: String, CaseIterable {
 @MainActor
 final class Dashboard: ObservableObject {
     @Published var page = Page.overview
-    @Published var duration = 60
+    @Published private(set) var duration = 60 { didSet { preferences?.set(duration, forKey: "historySeconds") } }
     @Published var paused = false
-    @Published var pinned = false
-    @Published var privateMode = false
-    @Published var smooth = true
-    @Published var theme = Appearance.system
+    @Published var pinned = false { didSet { preferences?.set(pinned, forKey: "pinned") } }
+    @Published var privateMode = false { didSet { preferences?.set(privateMode, forKey: "hideProcesses") } }
+    @Published var smooth = true { didSet { preferences?.set(smooth, forKey: "smooth") } }
+    @Published var theme = Appearance.system { didSet { preferences?.set(theme.rawValue, forKey: "appearance") } }
     @Published var search = ""
-    @Published var byMemory = false
+    @Published var byMemory = false { didSet { preferences?.set(byMemory, forKey: "sortByMemory") } }
     @Published var selected: Date?
     @Published private(set) var history = [Sample]()
     @Published private(set) var rows = [ProcessSample]()
     @Published private(set) var gpuName: String?
     private let sampler = Sampler()
     private var generation = 0
+    private let preferences: UserDefaults?
+    weak var viewport: NSScrollView?
+
+    // Keep paging local to the dashboard when a picker has focus. Scroll the
+    // document directly so the command also works before a display link ticks.
+    func pageDown() { movePage(1) }
+    func pageUp() { movePage(-1) }
+    private func movePage(_ direction: CGFloat) {
+        guard let scroll = viewport, let document = scroll.documentView else { return }
+        var target = scroll.documentVisibleRect
+        guard target.height > 0, document.bounds.height > target.height else { return }
+        let distance = max(1, target.height - scroll.verticalPageScroll)
+        let offset = direction * (document.isFlipped ? distance : -distance)
+        target.origin.y = min(document.bounds.maxY - target.height,
+                              max(document.bounds.minY, target.minY + offset))
+        document.scrollToVisible(target)
+    }
+
+    // Tests and previews default to an isolated, in-memory model.
+    init(preferences: UserDefaults? = nil) {
+        self.preferences = preferences
+        guard let preferences else { return }
+        let seconds = preferences.integer(forKey: "historySeconds")
+        duration = [60, 300, 900].contains(seconds) ? seconds : 60
+        pinned = preferences.bool(forKey: "pinned")
+        privateMode = preferences.bool(forKey: "hideProcesses")
+        smooth = preferences.object(forKey: "smooth") as? Bool ?? true
+        theme = Appearance(rawValue: preferences.string(forKey: "appearance") ?? "") ?? .system
+        byMemory = preferences.bool(forKey: "sortByMemory")
+    }
 
     var last: Sample? { history.last }
     var status: String {
         if paused { return "Paused" }
         guard history.count > 1, let last else { return "Starting" }
-        if last.cpu == nil || last.memory == nil || rows.isEmpty { return "Partial" }
+        if last.cpu == nil || last.memory == nil || last.disk == nil || rows.isEmpty { return "Partial" }
         return "Live"
+    }
+    var processCount: String {
+        if last == nil { return "Waiting for process data" }
+        if rows.isEmpty { return "Process data unavailable" }
+        return rows.count == 1 ? "1 readable process" : "\(rows.count) readable processes"
+    }
+    var coreSummary: String {
+        guard let count = last?.cores.count else { return "Waiting for readings" }
+        guard count > 0 else { return "Core readings unavailable" }
+        return count == 1 ? "1 core" : "\(count) cores"
     }
     var animation: Bool { smooth && !paused && selected == nil }
     var visible: [Sample] {
@@ -80,8 +121,13 @@ final class Dashboard: ObservableObject {
     }
 
     func accept(_ reading: Reading) {
-        if reading.discontinuity { history.removeAll(keepingCapacity: true) }
-        history.append(reading.point)
+        var point = reading.point
+        if let last, point.time <= last.time { history.removeAll(keepingCapacity: true) }
+        point.breakBefore = reading.discontinuity
+        history.append(point)
+        if let first = history.first, point.time.timeIntervalSince(first.time) > 905 {
+            history.removeAll { point.time.timeIntervalSince($0.time) > 905 }
+        }
         if history.count > 930 { history.removeFirst(history.count - 930) }
         rows = reading.processes
         gpuName = reading.gpuName
@@ -113,6 +159,7 @@ final class Dashboard: ObservableObject {
     }
 
     func setDuration(_ seconds: Int) {
+        guard [60, 300, 900].contains(seconds) else { return }
         duration = seconds
         if let selected, !visible.contains(where: { $0.time == selected }) { self.selected = nil }
     }

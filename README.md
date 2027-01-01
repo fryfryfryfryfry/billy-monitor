@@ -1,10 +1,20 @@
-# Billy Monitor
+# Billy's Monitor
 
-Billy Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
+Billy's Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
 
-**Windows 2.2.0 preview 1** has a new emblem, Billy taking the PC's pulse, and an icon drawn at nine sizes from 16 to 256 pixels. It keeps what 2.1.0 brought: it repaints only what changed and draws at most 30 frames a second. In one test of 2.1.0 on a 144 Hz display, a 1,294 by 1,392 window used about 12 seconds of processor time a minute, down from about 45 in 2.0.0. The Apple silicon app in this source tree remains at RC 4. Both use local system counters. The two systems measure resources differently.
+## Get the app
 
-Download the [Windows 2.2.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/download/v2.2.0-windows.1/BillyMonitor.exe) ([release page](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.2.0-windows.1)), the earlier [Windows 2.1.0 preview](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.1.0-windows.1) or [RC 4 for Windows and Apple silicon](https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.0.0-rc.4). All are prereleases with no verified publisher.
+[Download Billy's Monitor](https://200iqworks.com/billy-monitor/) or browse [all releases](https://github.com/fryfryfryfryfry/billy-monitor/releases). Earlier previews still show the original name. Check the platform, version and signing information before downloading. Keep SmartScreen and Gatekeeper enabled.
+
+This branch contains the Windows 2.2.2 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
+
+## Support Billy's Monitor
+
+[Leave a one time tip](https://200iqworks.com/billy-monitor/#support) to support development at 200 IQ, LLC. You choose the amount, starting at $1. The app stays free and a tip unlocks no extra features. Stripe shows PupErase, another 200 IQ product. This is a business tip, not a charitable donation.
+
+In a direct build, use **Settings** or **F1** on Windows, or **Help** on Mac, then choose **Support Billy's Monitor**. Your browser opens the support page. The app sends no readings with the link. Earlier previews do not have this command.
+
+## Build from source
 
 | Platform | Build from the repository root | Requirements |
 | --- | --- | --- |
@@ -13,10 +23,10 @@ Download the [Windows 2.2.0 preview](https://github.com/fryfryfryfryfry/billy-mo
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/light.png">
-  <img alt="Billy Monitor with separate CPU and GPU charts, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
+  <img alt="Billy's Monitor with separate CPU and GPU charts, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
 </picture>
 
-*Windows dashboard with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
+*Windows 2.2.2 candidate with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
 
 ## Get started on Windows
 
@@ -26,19 +36,19 @@ No account, network service, installer, scheduled task or additional monitoring 
 
 ## Move, snap or pin the window
 
-* Drag the Windows title bar, the Billy logo or a blank part of the header. Double click the title bar to maximize or restore. Drag a border to resize.
+* Drag the Windows title bar, the app icon or a blank part of the header. Double click the title bar to maximize or restore. Drag a border to resize.
 * On Windows 11, hover over the maximize button or use `Win+Z` for [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) when enabled. Narrow windows show a compact view. Widen the window to see the full dashboard again.
 * Select **Pin on top** or press `P`. The button reads **Pinned** while the window stays above ordinary windows. Repeat to unpin. The same command is in the `Alt+Space` menu. Pinning to the Windows taskbar is a separate command in the taskbar's context menu.
-* Turn on **Remember position** to reopen Billy in the same place. If that display is still waking up, Billy opens on an available display and checks for the saved position for 90 seconds. It checks again when Windows reports a display change. Moving or resizing the window yourself takes priority.
-* On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Monitor menu. See [Mac controls and measurements](macOS/README.md).
+* Turn on **Remember position** to reopen the app in the same place. If that display is still waking up, the app opens on an available display and checks for the saved position for 90 seconds. It checks again when Windows reports a display change. Moving or resizing the window yourself takes priority.
+* On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Controls menu. See [Mac controls and measurements](macOS/README.md).
 
 ## Follow a process
 
-Readings update at your selected interval. By default Billy sorts by usage every ten seconds so you can follow a row while its values change. Click **Sort every 10 s** to sort on every sample. Click the same control to switch back. If a process exits, another can take its place. A brief interruption leaves a gap in the system charts. The Earlier and Later controls skip missing samples.
+Readings update at your selected interval. By default the app sorts by usage every ten seconds so you can follow a row while its values change. Click **Sort every 10 s** to sort on every sample. Click the same control to switch back. If a process exits, another can take its place. A brief interruption leaves a gap in the system charts. The Earlier and Later controls skip missing samples.
 
 ## Catch a spike
 
-1. Choose **Timeline** and **CPU peak**. Billy pauses at the highest CPU sample in the visible history.
+1. Choose **Timeline** and **CPU peak**. The app pauses at the highest CPU sample in the visible history.
 2. Read the process name, its share of total CPU time and the timestamp. The GPU, memory, disk and network charts line up at the same moment.
 3. Use the left and right arrow keys to check what happened before and after. Choose **Now** to resume. Coincidence alone cannot tell you what caused a slowdown.
 
@@ -65,9 +75,12 @@ Each curve passes through the measured points, rounds off at peaks and valleys a
 
 ## Windows privacy and removal
 
-History stays in memory. Billy saves display choices in `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Masking affects what you see. It does not prevent the local process reader from obtaining names. Hardware models and measurements remain visible. Close text snapshots before sharing.
+History stays in memory. The app saves display choices in `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Masking affects what you see. It does not prevent the local process reader from obtaining names. Hardware models and measurements remain visible. Close text snapshots before sharing.
 
-Billy creates no startup entries and has no automatic updater. To open it at sign in, add a shortcut to the executable in your Windows Startup folder. To remove Billy, close it, delete any shortcut you added, delete the portable folder and delete the preferences file if you want to clear your choices.
+The app creates no startup entries and has no automatic updater. To open it at sign in, add a shortcut to the executable in your Windows Startup folder. See the [Windows privacy notice](PRIVACY.md) for details.
+
+* To uninstall an MSI installation, quit the app. In **Settings** open **Apps**, find **Billy's Monitor** and choose **Uninstall**. The 2.2.0 preview uses the previous name **Billy Monitor** in the Start menu and in Apps.
+* To remove a portable copy, quit the app and delete its folder and any shortcuts you added. Delete the preferences file only if you want to clear your choices.
 
 ## Build and test on Windows
 
@@ -78,7 +91,7 @@ Use Windows PowerShell or PowerShell 7 from a trusted checkout. The build uses t
 .\bin\BillyMonitor.exe
 ```
 
-To try a build without touching your saved choices, set the `BILLY_MONITOR_HOME` environment variable to a folder on a local drive before starting it. Billy keeps `preferences.ini` there and treats that copy as a separate instance. An unusable value turns saving off for that run. It never falls back to your real file.
+To try a build without touching your saved choices, set the `BILLY_MONITOR_HOME` environment variable to a folder on a local drive before starting it. The app keeps `preferences.ini` there and treats that copy as a separate instance. An unusable value turns saving off for that run. It never falls back to your real file.
 
 Run `.\benchmark.ps1` for a separate offscreen motion test. It prints JSON with timing percentiles and sample boundary checks. Read [how Windows measurements work](docs/measurements.md), [research and design decisions](docs/research.md), [security notes](SECURITY.md), [release checks](docs/release.md) and [how to contribute](CONTRIBUTING.md).
 

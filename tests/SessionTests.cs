@@ -5,6 +5,12 @@ internal static class SessionTests {
     static int count;
     static void Check(bool ok,string name){if(!ok)throw new Exception(name);count++;}
     [STAThread]public static void Main(){
+        Check(FrameClock.FallbackDelay(60,0)==17,"60 Hz fallback");
+        Check(FrameClock.FallbackDelay(144,0)==7,"144 Hz fallback");
+        Check(FrameClock.FallbackDelay(240,0)==4,"240 Hz fallback");
+        Check(FrameClock.FallbackDelay(120,3)==5,"Deduct paint time");
+        Check(FrameClock.FallbackDelay(0,0)==17,"Unknown refresh rate");
+        Check(FrameClock.FallbackDelay(60,90)==1,"Slow compositor cannot spin");
         bool first,second;
         using(var a=InstanceSignal.Open(out first))using(var b=InstanceSignal.Open(out second)){
             Check(first&&!second,"One session owner");

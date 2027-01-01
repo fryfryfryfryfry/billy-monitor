@@ -56,6 +56,11 @@ namespace Billy
                 Go(previous);
             else if (key == "settings")
                 Go(ui.page == 4 && !ui.compact ? previous : 4);
+            else if (key == "support" && ui.page == 4 && !ui.compact)
+            {
+                SupportPage.Open(this);
+                return;
+            }
             else if (key == "bycpu" || key == "bymem" || key == "bydisk")
             {
                 Go(2);
@@ -320,7 +325,7 @@ namespace Billy
             }
             if (key == Keys.Space)
             {
-                Trigger(ui.focus == "pin" ? "pin" : "pause");
+                Trigger(ui.focus == "pin" || ui.focus == "support" ? ui.focus : "pause");
                 return true;
             }
             if (key == Keys.H)
@@ -397,7 +402,7 @@ namespace Billy
         }
         void ShowDocument(bool summary)
         {
-            string name = summary ? "Reading snapshot" : "Billy Monitor 2.0  ·  Keyboard and license";
+            string name = ProductTitle + (summary ? " · Reading snapshot" : " · Keyboard and license");
             string contents;
             if (summary)
                 contents = ui.Summary();
@@ -407,7 +412,7 @@ namespace Billy
                 {
                     contents = "1 to 4     Overview, CPU cores, Processes, Timeline\r\n" +
                         "Space     Pause or resume sampling\r\nM     Compact window       P     Always on top\r\n" +
-                        "Drag the title, Billy logo or empty header to move the window. Double click to maximize " +
+                        "Drag the title, app icon or empty header to move the window. Double click to maximize " +
                         "or restore. Alt+Space opens the window menu. Narrow windows switch to a compact " +
                         "layout.\r\n" +
                         "H     History length       T     Theme       V     Mask names\r\n" +
@@ -431,11 +436,17 @@ namespace Billy
             })
             {
                 dialog.Padding = new Padding(20);
+                box.TabIndex = 0;
                 dialog.Controls.Add(box);
+                if (!summary)
+                {
+                    dialog.Controls.Add(SupportPage.Footer(delegate { SupportPage.Open(dialog); }));
+                    dialog.MinimumSize = new Size(360, 310);
+                }
                 Action update = delegate
                 {
                     dialog.BackColor = box.BackColor = ui.Background;
-                    box.ForeColor = ui.Foreground;
+                    dialog.ForeColor = box.ForeColor = ui.Foreground;
                     if (dialog.IsHandleCreated)
                         ApplyCaptionTheme(dialog);
                 };
@@ -555,7 +566,8 @@ namespace Billy
             public override string DefaultAction
             {
                 get {
-                    return key == "pin" ? (view.pinned ? "Unpin" : "Pin") : "Activate";
+                    return key == "pin" ? (view.pinned ? "Unpin" : "Pin")
+                        : key == "support" ? "Open in browser" : "Activate";
                 }
             }
             public override void DoDefaultAction()

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- Keep the UpgradeCode and component GUIDs stable. A new app version gets a new ProductCode. -->
+  <Product Id="$(var.ProductCode)" Name="Billy's Monitor" Language="1033"
+           Version="$(var.Version)" Manufacturer="200 IQ, LLC"
+           UpgradeCode="F6D4956D-1E1E-4051-AD6E-E48932157A26">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             InstallPrivileges="limited" Description="Billy's Monitor for Windows x64" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Billy's Monitor is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Condition Message="Install Billy's Monitor on a 64-bit Windows PC.">Installed OR VersionNT64</Condition>
+    <PropertyRef Id="WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED" />
+    <Condition Message="Billy's Monitor needs .NET Framework 4.8 or later. Install it from Microsoft and try again.">Installed OR WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED</Condition>
+    <Condition Message="Billy's Monitor installs for the current user only.">Installed OR NOT ALLUSERS</Condition>
+    <Icon Id="Billy.ico" SourceFile="$(var.Assets)\Billy.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Billy.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://200iqworks.com/billy-monitor/" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/fryfryfryfryfry/billy-monitor" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="Open Billy's Monitor from the Start menu. If a portable copy is running, close it first. Your preferences stay in your Windows profile." />
+    <UIRef Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.Assets)\License.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Assets)\Panel.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Assets)\Banner.bmp" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="BillyDir" Name="Billy Monitor">
+            <!-- Never use the old portable executable's location. -->
+            <Directory Id="INSTALLFOLDER" Name="App">
+              <Component Id="BillyFiles" Guid="0E6A5091-F681-4F00-82A1-EF19543E89FB" Win64="yes">
+                <File Id="BillyExe" Source="$(var.Payload)" Name="BillyMonitor.exe" />
+                <File Id="License" Source="$(var.Root)\LICENSE" Name="LICENSE.txt" />
+                <RegistryValue Root="HKCU" Key="Software\200 IQ\Billy Monitor" Name="InstalledVersion"
+                               Type="string" Value="[ProductVersion]" KeyPath="yes" />
+                <RemoveFolder Id="AppEmpty" Directory="INSTALLFOLDER" On="uninstall" />
+                <RemoveFolder Id="BillyEmpty" Directory="BillyDir" On="uninstall" />
+                <RemoveFolder Id="ProgramsEmpty" Directory="ProgramsDir" On="uninstall" />
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="BillyShortcut" Guid="78A9B937-C44D-4373-8550-C065E9D2FC41" Win64="yes">
+          <Shortcut Id="StartLink" Name="Billy's Monitor" Description="Monitor CPU, GPU, memory, disk and network activity"
+                    Target="[INSTALLFOLDER]BillyMonitor.exe" WorkingDirectory="INSTALLFOLDER" Icon="Billy.ico" />
+          <RegistryValue Root="HKCU" Key="Software\200 IQ\Billy Monitor" Name="StartMenu"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="BillyMonitor" Title="Billy's Monitor" Level="1">
+      <ComponentRef Id="BillyFiles" />
+      <ComponentRef Id="BillyShortcut" />
+    </Feature>
+  </Product>
+</Wix>

@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleName</key><string>Billy Monitor</string>
-    <key>CFBundleDisplayName</key><string>Billy Monitor</string>
+    <key>CFBundleName</key><string>Billy's Monitor</string>
+    <key>CFBundleDisplayName</key><string>Billy's Monitor</string>
     <key>CFBundleExecutable</key><string>BillyMonitor</string>
     <key>CFBundleIdentifier</key><string>com.200iqworks.billymonitor</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Billy.icns</string>
-    <key>CFBundleShortVersionString</key><string>2.0.0</string>
-    <key>CFBundleVersion</key><string>2.0.0fc4</string>
-    <key>BillyRelease</key><string>2.0.0-rc.4</string>
+    <key>CFBundleShortVersionString</key><string>2.2.0</string>
+    <key>CFBundleVersion</key><string>2.2.0b1</string>
+    <key>BillyRelease</key><string>2.2.0-macos.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>

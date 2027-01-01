@@ -16,6 +16,7 @@ struct Sample {
     let leader: ProcessSample?
     var memorySize: Double = Double(ProcessInfo.processInfo.physicalMemory)
     var diskSize: Double? = nil
+    var breakBefore = false
 }
 
 struct Reading {

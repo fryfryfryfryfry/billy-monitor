@@ -9,7 +9,7 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 
 // One display link per window. AppKit follows the screen as the window moves.
 // The clock updates only the charts and the readouts currently in transition.
-@Observable
+@MainActor @Observable
 final class FrameClock: NSObject {
     struct Tick {
         var date: Date
