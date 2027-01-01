@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,8 +20,9 @@ jobs:
           .\build.ps1
           Set-Location bin
           $flags = '/nologo','/noconfig','/optimize+','/platform:x64','/codepage:65001','/r:System.dll','/r:System.Core.dll','/r:Accessibility.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/win32manifest:..\src\Billy.manifest','/resource:..\LICENSE,LICENSE','/resource:..\art\moonlake.png,moonlake','/resource:..\art\sunlake.png,sunlake','/target:exe','/main:FrameTests'
-          & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @flags /out:Probe.exe (Get-ChildItem ..\src\*.cs).FullName ..\tests\Probe.txt
+          & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @flags /out:FrameTests.exe (Get-ChildItem ..\src\*.cs).FullName ..\tests\FrameTests.cs
           if ($LASTEXITCODE) { exit 1 }
-          $time = [Diagnostics.Stopwatch]::StartNew(); $n = 0
-          while ($time.Elapsed.TotalMinutes -lt 12) { $n++; $o = .\Probe.exe; $o | Where-Object { $_ -notlike 'Frame tests*' } | ForEach-Object { "run $n $_" } }
-          "Runs: $n"
+          $bad = 0
+          1..20 | ForEach-Object { "run $_ $(.\FrameTests.exe)"; if ($LASTEXITCODE) { $bad++ } }
+          "Fixed test failures: $bad of 20"
+          if ($bad) { exit 1 }
