@@ -22,7 +22,7 @@ function Confirm-Result([bool]$Ok, [string]$What) {
     if (!$Ok) { throw "Failed: $What" }
     Write-Output "ok  $What"
 }
-function Get-Billy { @(Get-Process -Name BillyMonitor -ErrorAction SilentlyContinue) }
+function Get-Billy { Get-Process -Name BillyMonitor -ErrorAction SilentlyContinue }
 function Start-Billy([string]$Family) {
     Start-Process explorer.exe "shell:AppsFolder\$Family!App"
     for ($i = 0; $i -lt 60; $i++) {
@@ -65,7 +65,7 @@ try {
     $canvas.Dispose(); $shot.Dispose()
     Start-Process explorer.exe "shell:AppsFolder\$family!App"
     Start-Sleep -Seconds 4
-    Confirm-Result ((Get-Billy).Count -eq 1 -and !$app.HasExited) 'a second launch returns to the same window'
+    Confirm-Result (@(Get-Billy).Count -eq 1 -and !$app.HasExited) 'a second launch returns to the same window'
     Stop-Billy $app
     Confirm-Result ((Test-Path -LiteralPath $private) -and !(Test-Path -LiteralPath $plain)) 'settings stay in the package folder'
 
