@@ -13,9 +13,9 @@ using System.IO;
 [assembly:AssemblyProduct("Billy's Monitor")]
 [assembly:AssemblyDescription("Local resource monitor for Windows")]
 [assembly:AssemblyCompany("200 IQ, LLC")]
-[assembly:AssemblyVersion("2.3.1.0")]
-[assembly:AssemblyFileVersion("2.3.1.0")]
-[assembly:AssemblyInformationalVersion("2.3.1")]
+[assembly:AssemblyVersion("2.3.2.0")]
+[assembly:AssemblyFileVersion("2.3.2.0")]
+[assembly:AssemblyInformationalVersion("2.3.2")]
 
 namespace Billy
 {

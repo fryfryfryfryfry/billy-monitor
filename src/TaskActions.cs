@@ -133,6 +133,10 @@ namespace Billy
                 if (held != null) result = action(held);
             Tell(result == Outcome.Done ? done : Explain(result, row.Name));
         }
+        static ProcessRow[] RowsNow()
+        {
+            using (var reader = new ProcessReader()) return reader.Read().Rows;
+        }
         void EndTask(bool tree)
         {
             var row = ui.Chosen;
@@ -141,7 +145,8 @@ namespace Billy
             try
             {
                 int kept = 0;
-                var wanted = tree ? HeldProcess.Tree(row, ui.data.now.procs.Rows) : new List<ProcessRow> { row };
+                // The table can be a few seconds old, and a program may have started more since.
+                var wanted = tree ? HeldProcess.Tree(row, RowsNow()) : new List<ProcessRow> { row };
                 foreach (var item in wanted)
                 {
                     Outcome result;
@@ -162,9 +167,12 @@ namespace Billy
                     ".\r\n\r\nWindows will ask for permission for its own taskkill tool.")) HeldProcess.EndElevated(denied);
                 var clock = Stopwatch.StartNew();
                 int ended = held.Count(p => p.Exited((int)Math.Max(0, 1500 - clock.ElapsedMilliseconds)));
-                Tell(ended < held.Count ? (held.Count == 1 ? row.Name + " is still running."
+                // Whatever started while the question was open was not named in it, so it is left alone.
+                int late = tree ? RowsNow().Count(r => held.Any(p => p.Row.Pid == r.Parent && p.Row.Started <= r.Started) && wanted.All(w => w.Pid != r.Pid) && r.Pid != HeldProcess.Own) : 0;
+                Tell((ended < held.Count ? (held.Count == 1 ? row.Name + " is still running."
                         : ended + " of " + held.Count + " processes ended. The rest are still running.")
-                    : "Ended " + row.Name + (held.Count > 1 ? " and " + (held.Count - 1) + " it started." : "."));
+                    : "Ended " + row.Name + (held.Count > 1 ? " and " + (held.Count - 1) + " it started." : ".")) +
+                    (late > 0 ? " " + late + " more started since then and " + (late == 1 ? "is" : "are") + " still running." : ""));
             }
             finally
             {

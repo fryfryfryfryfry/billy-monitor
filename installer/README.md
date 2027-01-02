@@ -21,14 +21,14 @@ For packaging an existing release, supply the reviewed executable and its publis
 .\installer\build-msi.ps1 -WixBin C:\Tools\WiX314 -Payload .\release\BillyMonitor.exe -ExpectedSha256 $approvedSha256
 ```
 
-The output is `bin\BillyMonitor-2.3.1-x64.msi`. Each link operation produces a new package identifier. Use the exact tested package and record its digest after signing, if signed. The two ICE91 notices describe the intended use of the current user's application folder. Setup rejects attempts to switch to a machine installation.
+The output is `bin\BillyMonitor-2.3.2-x64.msi`. Each link operation produces a new package identifier. Use the exact tested package and record its digest after signing, if signed. The two ICE91 notices describe the intended use of the current user's application folder. Setup rejects attempts to switch to a machine installation.
 
 ## Verify the package
 
 On a disposable Windows test account with no prior MSI installation, run the following after building. The test installs this package, verifies the app, license, shortcut and Windows Installer registration, repairs it and uninstalls it. Add `-From` with the path of an earlier installer to test an upgrade. GitHub runs both for every change, on a machine it throws away. Use the interactive wizard separately to check the welcome screen, license, cancellation and finish screen. Check that Windows Settings lists the installed app and that the Start menu opens it.
 
 ```powershell
-.\installer\test-msi.ps1 -Msi .\bin\BillyMonitor-2.3.1-x64.msi -Payload .\bin\BillyMonitor.exe
+.\installer\test-msi.ps1 -Msi .\bin\BillyMonitor-2.3.2-x64.msi -Payload .\bin\BillyMonitor.exe
 ```
 
 For a release test use the same `-Payload` path as the packaging step. Leave the Mac build and portable downloads in place. Verify the public installer against a separate checksum before changing the website link.

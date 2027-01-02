@@ -3,8 +3,8 @@
 param([Parameter(Mandatory=$true)][string]$WixBin, [string]$Payload, [string]$ExpectedSha256)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$version = '2.3.1'
-$productCode = 'DD753C0D-CDCB-4F17-968A-F10BA4373C87'
+$version = '2.3.2'
+$productCode = 'AC5B7A86-DB1C-487F-9CE2-44AA8B445621'
 $root = Split-Path $PSScriptRoot -Parent
 $WixBin = (Resolve-Path -LiteralPath $WixBin).ProviderPath
 $obj = Join-Path $root 'obj\installer'

@@ -6,7 +6,7 @@ Billy's Monitor shows CPU, graphics, memory, storage, network traffic and runnin
 
 [Download Billy's Monitor](https://200iqworks.com/billy-monitor/) or browse [all releases](https://github.com/fryfryfryfryfry/billy-monitor/releases). Earlier previews still show the original name. Check the platform, version and signing information before downloading. Keep SmartScreen and Gatekeeper enabled.
 
-This branch contains the Windows 2.3.1 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
+This branch contains the Windows 2.3.2 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
 
 ## Support Billy's Monitor
 
@@ -31,7 +31,7 @@ In a direct build, use **Settings** or **F1** on Windows, or **Help** on Mac, th
   <img alt="The process table with one chosen row. The bar below it names the program and offers More, Close window and End task." src="docs/processes-dark.png">
 </picture>
 
-*Windows 2.3.1 candidate with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
+*Windows 2.3.2 candidate with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
 
 ## Get started on Windows
 
@@ -55,7 +55,7 @@ No account, network service, installer, scheduled task or additional monitoring 
 
 Right click a row, or choose **More**, to end everything a process started, set its priority, open its folder, copy its details or run a new task. A program that has stopped answering Windows is marked **Not responding**.
 
-Billy's Monitor checks the start time as well as the process ID, so it never ends a later process that was given the same number. It leaves alone the processes Windows marks as critical, core ones such as `lsass` and `winlogon`, and those it cannot open, such as services that belong to Windows. If a process needs an administrator, Windows asks you and then uses its own `taskkill` tool. Billy's Monitor does not run as administrator to do this. The controls are off while names are masked.
+Billy's Monitor checks the start time as well as the process ID, so it never ends a later process that was given the same number. **End process tree** reads the processes again when you press it. If another one starts while the question is open, it stays running and the app tells you. It leaves alone the processes Windows marks as critical, core ones such as `lsass` and `winlogon`, and those it cannot open, such as services that belong to Windows. If a process needs an administrator, Windows asks you and then uses its own `taskkill` tool. Billy's Monitor does not run as administrator to do this. The controls are off while names are masked.
 
 ## Choose what opens at sign in
 

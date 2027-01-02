@@ -268,19 +268,20 @@ internal static class TaskTests
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
     [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
-    static void Answer(int button)
+    static void Answer(int button, string title = "End task", Action first = null)
     {
         new Thread(delegate()
         {
             for (int i = 0; i < 400; i++, Thread.Sleep(25))
             {
                 IntPtr dialog = IntPtr.Zero;
-                while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", "End task")) != IntPtr.Zero)
+                while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", title)) != IntPtr.Zero)
                 {
                     int pid;
                     GetWindowThreadProcessId(dialog, out pid);
                     if (pid != HeldProcess.Own) continue;
                     Thread.Sleep(100);
+                    if (first != null) first();
                     SendMessage(dialog, 0x111, (IntPtr)button, IntPtr.Zero);
                     return;
                 }
@@ -341,6 +342,160 @@ internal static class TaskTests
         Console.WriteLine("ok");
     }
 
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool all, IntPtr state, int size, IntPtr before, IntPtr needed);
+    // Every item of the right click menu, with real mouse messages in a window on the screen. Clicks, the clipboard
+    // and a folder window would get in a person's way, so this part runs on GitHub's test machine only.
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetKernelObjectSecurity(IntPtr handle, int part, byte[] descriptor);
+    static void Click(IntPtr window, bool right, int x, int y)
+    {
+        IntPtr at = (IntPtr)((y << 16) | (x & 0xffff));
+        SendMessage(window, right ? 0x204 : 0x201, (IntPtr)(right ? 2 : 1), at);
+        SendMessage(window, right ? 0x205 : 0x202, IntPtr.Zero, at);
+    }
+    static void Refuse(Process child)
+    {
+        // Ending it or changing its priority now takes the debug right. This test gives that up, and taskkill turns it on.
+        IntPtr token;
+        Check(OpenProcessToken((IntPtr)(-1), 0x28, out token) && AdjustTokenPrivileges(token, true, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero), "Give up the debug right");
+        var rules = new RawSecurityDescriptor("D:(D;;0x201;;;WD)(A;;GA;;;WD)");
+        var bytes = new byte[rules.BinaryLength];
+        rules.GetBinaryForm(bytes, 0);
+        Check(SetKernelObjectSecurity(child.Handle, 4, bytes), "Protect the helper");
+    }
+    // GitHub's machine opens the folder but never marks the file, whichever way Windows is asked, so only the folder is checked.
+    static bool FolderShown(string folder)
+    {
+        Func<object, string, BindingFlags, object[], object> ask = (o, name, kind, with) => o.GetType().InvokeMember(name, kind, null, o, with);
+        var windows = ask(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "Windows", BindingFlags.InvokeMethod, null);
+        for (int i = 0; i < (int)ask(windows, "Count", BindingFlags.GetProperty, null); i++)
+        {
+            var one = ask(windows, "Item", BindingFlags.InvokeMethod, new object[] { i });
+            if (one == null) continue;
+            string url = (string)ask(one, "LocationURL", BindingFlags.GetProperty, null);
+            if (String.IsNullOrEmpty(url) || !String.Equals(new Uri(url).LocalPath, folder, StringComparison.OrdinalIgnoreCase)) continue;
+            ask(one, "Quit", BindingFlags.InvokeMethod, null);
+            return true;
+        }
+        return false;
+    }
+    static void Menu()
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        using (var window = new MonitorForm())
+        {
+            var ui = (Dashboard)typeof(MonitorForm).GetField("ui", hidden).GetValue(window);
+            var field = typeof(MonitorForm).GetField("taskMenu", hidden);
+            window.Show();
+            window.TopMost = true;
+            window.Location = new Point(0, 0);
+            window.ClientSize = new Size(1000, 720);
+            typeof(MonitorForm).GetMethod("ProcessCmdKey", hidden).Invoke(window, new object[] { new Message(), Keys.D3 });
+            Func<int, ContextMenuStrip> open = delegate(int pid)
+            {
+                ui.query = pid.ToString();
+                Wait(delegate { return ui.visible.Any(r => r.Pid == pid) && ui.data.cpu.Count > 2; }, "Helper listed");
+                var place = ui.buttons["row" + ui.visible.FindIndex(r => r.Pid == pid)];
+                Click(window.Handle, true, (int)((place.Left + 60) * ui.scale), (int)((place.Top + place.Height / 2) * ui.scale));
+                var menu = (ContextMenuStrip)field.GetValue(window);
+                Check(ui.Chosen != null && ui.Chosen.Pid == pid && menu != null && menu.Visible, "A right click chooses the row and opens its menu");
+                Check(Screen.FromControl(window).Bounds.Contains(menu.Bounds), "The menu stays on the screen");
+                return menu;
+            };
+            Action<ToolStripDropDown, string> pick = delegate(ToolStripDropDown menu, string text)
+            {
+                var item = menu.Items.OfType<ToolStripMenuItem>().Single(i => i.Text == text);
+                Check(item.Enabled, text + " is on");
+                Click(menu.Handle, false, item.Bounds.Left + item.Bounds.Width / 2, item.Bounds.Top + item.Bounds.Height / 2);
+                Application.DoEvents();
+            };
+            var child = Start("wait");
+            var all = open(child.Id);
+            Check(all.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).SequenceEqual(new[] { "End task", "End process tree", "Close window", "Priority", "Open file location", "Copy details", "Run new task\u2026" }), "Menu items");
+            Check(all.Items.OfType<ToolStripMenuItem>().Where(i => !i.Enabled).Select(i => i.Text).SequenceEqual(new[] { "Close window" }), "No window to close");
+            foreach (var step in new[] { Tuple.Create("Below normal", ProcessPriorityClass.BelowNormal), Tuple.Create("High", ProcessPriorityClass.High), Tuple.Create("Normal", ProcessPriorityClass.Normal) })
+            {
+                var levels = (ToolStripMenuItem)open(child.Id).Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Priority");
+                child.Refresh();
+                Check(levels.DropDownItems.OfType<ToolStripMenuItem>().Single(i => i.Checked).Text.Replace(" ", "").Equals(child.PriorityClass.ToString(), StringComparison.OrdinalIgnoreCase), "The current priority has the check mark");
+                levels.ShowDropDown();
+                pick(levels.DropDown, step.Item1);
+                child.Refresh();
+                Check(child.PriorityClass == step.Item2 && ui.notice.EndsWith(step.Item1.ToLowerInvariant() + " priority."), "Priority " + step.Item1);
+            }
+            pick(open(child.Id), "Copy details");
+            Check(Clipboard.GetText().Contains("Process ID  " + child.Id) && Clipboard.GetText().Contains(me) && ui.notice == "Details copied.", "Copy details");
+            pick(open(child.Id), "Open file location");
+            Wait(delegate { return FolderShown(Path.GetDirectoryName(me)); }, "The folder opens");
+            Answer(2);
+            pick(open(child.Id), "End task");
+            Check(!child.HasExited, "Cancel leaves it running");
+            Answer(1);
+            pick(open(child.Id), "End task");
+            Check(child.WaitForExit(3000) && ui.notice.StartsWith("Ended "), "End task");
+
+            // One child starts after the menu is open, and another while the question is.
+            var parent = Start("later");
+            using (var go = new EventWaitHandle(false, EventResetMode.AutoReset, "BillyMonitorTest-" + parent.Id))
+            {
+                parent.StandardOutput.ReadLine();
+                var menu = open(parent.Id);
+                go.Set();
+                using (var early = Process.GetProcessById(Int32.Parse(parent.StandardOutput.ReadLine())))
+                {
+                    Process late = null;
+                    Answer(1, "End process tree", delegate { go.Set(); late = Process.GetProcessById(Int32.Parse(parent.StandardOutput.ReadLine())); started.Add(late); });
+                    pick(menu, "End process tree");
+                    Check(parent.WaitForExit(3000) && early.WaitForExit(3000), "End process tree, with a child the table had not shown yet");
+                    Check(!late.HasExited && ui.notice.EndsWith(" and 1 it started. 1 more started since then and is still running."), "A child nobody was asked about: " + ui.notice);
+                }
+            }
+            var app = Start("window");
+            app.StandardOutput.ReadLine();
+            ui.query = app.Id.ToString();
+            Wait(delegate { return ui.visible.Any(r => r.Pid == app.Id && r.Window); }, "Window noticed");
+            pick(open(app.Id), "Close window");
+            Check(app.WaitForExit(5000) && app.ExitCode == 0 && ui.notice.StartsWith("Asked the app to close."), "Close window");
+
+            var before = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(me)).Select(p => p.Id).ToArray();
+            var typist = new System.Windows.Forms.Timer { Interval = 100, Enabled = true };
+            typist.Tick += delegate
+            {
+                var dialog = Application.OpenForms.Cast<Form>().FirstOrDefault(f => f.Text == "Run new task");
+                if (dialog == null) return;
+                typist.Stop();
+                dialog.Controls.OfType<TextBox>().Single().Text = "\"" + me + "\" wait";
+                dialog.AcceptButton.PerformClick();
+            };
+            var host = Start("wait");
+            pick(open(host.Id), "Run new task\u2026");
+            Process fresh = null;
+            Wait(delegate { return (fresh = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(me)).FirstOrDefault(p => !before.Contains(p.Id) && p.Id != host.Id)) != null; }, "Run new task");
+            started.Add(fresh);
+
+            // A helper that refuses, as a program run by an administrator would. Windows' own tool has to end it.
+            Refuse(host);
+            var refused = (ToolStripMenuItem)open(host.Id).Items.OfType<ToolStripMenuItem>().Single(i => i.Text == "Priority");
+            refused.ShowDropDown();
+            pick(refused.DropDown, "Low");
+            Check(ui.notice.StartsWith("Windows did not allow that"), "Priority refused");
+            Answer(1);
+            Answer(2, "Administrator needed");
+            pick(open(host.Id), "End task");
+            Check(!host.HasExited && ui.notice.EndsWith(" is still running."), "No leaves it running");
+            Answer(1);
+            Answer(1, "Administrator needed");
+            pick(open(host.Id), "End task");
+            Check(host.WaitForExit(6000) && ui.notice.StartsWith("Ended "), "Windows' own tool ends it after two yeses");
+
+            var core = open(Rows().First(r => r.Name == "csrss").Pid);
+            Check(core.Items.OfType<ToolStripMenuItem>().Where(i => i.Enabled).Select(i => i.Text).SequenceEqual(new[] { "Copy details", "Run new task\u2026" }), "Nothing can be done to a core Windows process");
+            core.Close();
+            window.Close();
+        }
+        Console.WriteLine("Right click menu checks passed: " + checks);
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -350,6 +505,15 @@ internal static class TaskTests
         {
             Console.WriteLine(Start("wait").Id);
             Thread.Sleep(60000);
+            return 0;
+        }
+        if (mode == "later")
+        {
+            using (var go = new EventWaitHandle(false, EventResetMode.AutoReset, "BillyMonitorTest-" + HeldProcess.Own))
+            {
+                Console.WriteLine("ready");
+                while (go.WaitOne(60000)) Console.WriteLine(Start("wait").Id);
+            }
             return 0;
         }
         if (mode == "window" || mode == "hang")
@@ -368,9 +532,9 @@ internal static class TaskTests
             }
             return 0;
         }
-        if (mode == "interface")
+        if (mode == "interface" || mode == "menu")
         {
-            try { Interface(); return 0; }
+            try { if (mode == "menu") Menu(); else Interface(); return 0; }
             catch (Exception e) { Console.WriteLine((e.InnerException ?? e).ToString()); return 1; }
             finally { foreach (var child in started) if (!child.HasExited) child.Kill(); }
         }
@@ -387,6 +551,13 @@ internal static class TaskTests
             var test = Start("interface", home);
             string said = test.StandardOutput.ReadToEnd();
             Check(test.WaitForExit(5000) && test.ExitCode == 0, "Window test: " + said);
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+            {
+                test = Start("menu", home);
+                said = test.StandardOutput.ReadToEnd();
+                Console.Write(said);
+                Check(test.WaitForExit(5000) && test.ExitCode == 0, "Menu test: " + said);
+            }
         }
         finally
         {
