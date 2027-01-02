@@ -55,7 +55,11 @@ internal static class TaskTests
         Check(Try(Row(HeldProcess.Own)) == Outcome.Self, "Never this app");
         Check(Try(Row(4)) == Outcome.Windows, "System process");
         var core = Rows().Where(r => new[] { "csrss", "wininit", "smss", "services", "lsass" }.Contains(r.Name)).ToArray();
-        Check(core.Length > 2 && core.All(r => Try(r) == Outcome.Windows), "Windows core processes");
+        // Hosted tests run as an administrator, where Windows no longer blocks these by itself.
+        string open = String.Join(" ", core.Where(r => Try(r) != Outcome.Windows).Select(r => r.Name));
+        Check(core.Length > 2 && open == "", "Windows core processes " + open);
+        Check(HeldProcess.IsCore("LSASS", Environment.SystemDirectory + "\\lsass.exe") && !HeldProcess.IsCore("lsass", "C:\\Temp\\lsass.exe") &&
+            !HeldProcess.IsCore("notepad", Environment.SystemDirectory + "\\notepad.exe"), "Core name and folder");
         Check(Try(new ProcessRow { Name = "none", Pid = 0x7ffffff0, Started = 1 }) == Outcome.Gone, "Unknown number");
         Outcome result;
         using (var held = HeldProcess.Open(row, out result))

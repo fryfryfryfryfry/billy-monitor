@@ -73,7 +73,7 @@ namespace Billy
             bool critical;
             if (!GetProcessTimes(handle, out created, out exited, out kernel, out user) || created != row.Started || held.Exited(0))
                 result = Outcome.Gone;
-            else if (!IsProcessCritical(handle, out critical) || critical)
+            else if (!IsProcessCritical(handle, out critical) || critical || IsCore(row.Name, held.FilePath))
                 result = Outcome.Windows;
             else
             {
@@ -82,6 +82,14 @@ namespace Billy
             }
             held.Dispose();
             return null;
+        }
+        // Windows restarts or signs out if one of these ends, yet does not mark them all as critical.
+        // The folder matters, because malware likes to borrow these names.
+        static readonly string[] core = { "csrss", "lsass", "services", "smss", "wininit", "winlogon" };
+        internal static bool IsCore(string name, string path)
+        {
+            return core.Contains(name, StringComparer.OrdinalIgnoreCase) &&
+                String.Equals(path, Path.Combine(Environment.SystemDirectory, name + ".exe"), StringComparison.OrdinalIgnoreCase);
         }
         internal bool Exited(int milliseconds) { return WaitForSingleObject(handle, (uint)milliseconds) == 0; }
 

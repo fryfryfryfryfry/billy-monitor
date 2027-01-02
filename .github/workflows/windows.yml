@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -19,3 +19,13 @@ jobs:
       - name: Build and test Windows x64
         shell: powershell
         run: .\build.ps1 -Test
+      - name: Install, upgrade, repair and remove the setup package
+        shell: powershell
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'BillyMonitor-2.2.2-x64.msi'
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/fryfryfryfryfry/billy-monitor/releases/download/v2.2.2-windows.1/BillyMonitor-2.2.2-x64.msi' -OutFile $old
+          if ((Get-FileHash $old).Hash -ne 'E0FA1C552BFEDF2E2425B05F82F86CECE37F72C62A2C031AAE8C61D7D7EC41A7') { throw 'Unexpected earlier installer.' }
+          .\installer\build-msi.ps1 -WixBin (Join-Path $env:WIX 'bin')
+          $msi = (Get-Item bin\*.msi).FullName
+          .\installer\test-msi.ps1 -Msi $msi -Payload bin\BillyMonitor.exe
+          .\installer\test-msi.ps1 -Msi $msi -Payload bin\BillyMonitor.exe -From $old

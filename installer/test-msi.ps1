@@ -1,6 +1,7 @@
 # Runs a real local install, repair and removal. Use an isolated test account.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Msi, [Parameter(Mandatory=$true)][string]$Payload)
+# -From names an earlier installer to upgrade from.
+param([Parameter(Mandatory=$true)][string]$Msi, [Parameter(Mandatory=$true)][string]$Payload, [string]$From)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $msiPath = (Resolve-Path -LiteralPath $Msi).ProviderPath
@@ -44,8 +45,10 @@ function Confirm-TestPackage {
     if (@(Get-Process -Name BillyMonitor -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $running }).Count) {throw 'Unexpected app launch.'}
 }
 try {
+    if ($From) { Invoke-TestPackage '/i' (Resolve-Path -LiteralPath $From).ProviderPath }
     Invoke-TestPackage '/i' $msiPath
     Confirm-TestPackage
+    if (@($ins.RelatedProducts($family)).Count -ne 1) { throw 'The earlier version is still registered.' }
     # Exercise the same repair settings as the maintenance wizard.
     if ((Get-Item -LiteralPath $file).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link.' }
     if ((Get-FileHash -LiteralPath $file).Hash -ne $sha) { throw 'Test payload changed.' }
@@ -56,7 +59,7 @@ try {
     Invoke-TestPackage '/fa' $code
     Confirm-TestPackage
 } finally {
-    if ($ins.ProductState($code) -eq 5) {Invoke-TestPackage '/x' $code}
+    foreach ($id in @($ins.RelatedProducts($family))) { Invoke-TestPackage '/x' $id }
 }
 if ($ins.ProductState($code) -ne -1) {throw 'Registration remained after uninstall.'}
 foreach ($path in @($link, $dir, $key)) {

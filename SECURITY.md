@@ -20,7 +20,7 @@ There is no telemetry, HTTP listener, remote dashboard, remote code loader, auto
 
 Nothing changes unless you ask for it in the window. No command line, file or saved setting can trigger these actions. Like any Windows app, its buttons can be pressed by other programs and accessibility tools running under your account.
 
-* **End task and End process tree** stop processes at once. The app first opens a handle to the exact process, compares its start time with the row you chose and keeps that handle until the work is done, so a reused process ID cannot be hit. It refuses processes Windows marks as critical, the System process and itself. A dialog names what will end, and Cancel is the default.
+* **End task and End process tree** stop processes at once. The app first opens a handle to the exact process, compares its start time with the row you chose and keeps that handle until the work is done, so a reused process ID cannot be hit. It refuses processes Windows marks as critical, the System process, itself, and `csrss`, `lsass`, `services`, `smss`, `wininit` and `winlogon` in the Windows system folder, even if you started the app as an administrator. A dialog names what will end, and Cancel is the default.
 * **Administrator approval** is used only when Windows denies ending a process the app has already identified. Windows shows its own prompt and runs `taskkill.exe` from System32 with the exact process IDs. Billy's Monitor itself stays at your normal rights.
 * **Priority** offers High to Low. Realtime is left out because it can freeze a PC.
 * **Startup switches** write the on or off mark under your account's `StartupApproved` key. Entries are never added or deleted. Shared entries cannot be changed here.

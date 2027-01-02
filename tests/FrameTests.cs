@@ -148,12 +148,15 @@ internal static class FrameTests
         {
             int filled = Math.Min(history, 150) + 4;
             long redrawn = 0, frames = 0;
-            for (int t = 0; t < filled + 5; t++)
+            for (int t = 0; t < filled + 9; t++)
             {
                 if (t == filled + 3)
                     t += 4;
                 d.Accept(Sample(t));
-                if (t < filled)
+                // The view right after a gap is never repainted in part. Each
+                // picture starts from nothing, and early in a run Windows can
+                // change a letter by a shade. Compare the next sample instead.
+                if (t < filled || !d.Moving)
                     continue;
                 foreach (float moment in Moments)
                 {
