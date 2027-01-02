@@ -4,7 +4,7 @@ The useful question for a slow PC is often what changed a moment ago. We compare
 
 ## Make the busiest moment inspectable
 
-A [PowerToys feature request](https://github.com/microsoft/PowerToys/issues/49010) asks to follow a high level number to its contributing apps. Billy's Monitor opens sorted process lists from CPU and memory. Timeline also retains the highest CPU share at the time of a peak. After an application exits, its current working set cannot explain that peak. The historical label identifies the observed leader and time. It cannot establish the cause. Per application network and GPU measurements remain outside this version.
+A [PowerToys feature request](https://github.com/microsoft/PowerToys/issues/49010) asks to follow a high level number to its contributing apps. Billy's Monitor opens sorted process lists from CPU and memory. Timeline also retains the highest CPU share at the time of a peak. After an application exits, its current working set cannot explain that peak. The historical label identifies the observed leader and time. It cannot establish the cause. Per application network measurements remain outside this version.
 
 ## Choose when motion helps
 

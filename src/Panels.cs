@@ -52,7 +52,7 @@ namespace Billy
             return key;
         }
         void Pill(
-            string key, string title, float x, float y, float w, float h, bool chosen = false, string label = null)
+            string key, string title, float x, float y, float w, float h, bool chosen = false, string label = null, Color? ink = null)
         {
             Bind(key, x, y, w, h, label ?? title);
             Box(x, y, w, h, 10,
@@ -60,7 +60,7 @@ namespace Billy
                     : hover == key ? roll
                                    : fill,
                 chosen ? blue : edge, chosen ? 1.6f : 1f);
-            Text(title, x + w / 2, y + h / 2 - 1, 16, chosen ? blue : white, 1, 1, w - 8);
+            Text(title, x + w / 2, y + h / 2 - 1, 16, ink ?? (chosen ? blue : white), 1, 1, w - 8);
         }
         void Choice(
             string key, string title, string detail, float x, float y, float w, string[] choices, int current)

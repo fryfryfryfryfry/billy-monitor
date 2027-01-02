@@ -9,8 +9,10 @@ namespace Billy
     public sealed class ProcessRow
     {
         public string Name;
-        public int Pid;
-        public double Cpu, MiB, ReadBps, WriteBps;
+        public int Pid, Parent;
+        public long Started;
+        public bool Window, Hung;
+        public double Cpu, MiB, ReadBps, WriteBps, Gpu = double.NaN;
     }
 
     public sealed class ProcessSample
@@ -33,7 +35,7 @@ namespace Billy
         private const int MaxCapacity = 128 * 1024 * 1024;
         // Offsets in the x64 SYSTEM_PROCESS_INFORMATION fixed header, before the thread array.
         private const int Next = 0, Threads = 4, Created = 32, User = 40, Kernel = 48,
-            NameBytes = 56, NamePtr = 64, ProcessId = 80, Handles = 96, WorkingSet = 144,
+            NameBytes = 56, NamePtr = 64, ProcessId = 80, ParentId = 88, Handles = 96, WorkingSet = 144,
             ReadBytes = 232, WriteBytes = 240, HeaderSize = 256;
 
         private struct Counters
@@ -63,9 +65,8 @@ namespace Billy
 
         // Treat process names as display text. Suppress control characters, including
         // Unicode directional overrides that could disguise an executable suffix.
-        internal static string DisplayName(string name, int pid)
+        internal static string Clean(string name)
         {
-            if (String.IsNullOrWhiteSpace(name)) return "PID " + pid;
             char[] chars = null;
             for (int i = 0; i < name.Length; i++)
             {
@@ -77,7 +78,13 @@ namespace Billy
                 if (chars == null) chars = name.ToCharArray();
                 chars[i] = '\uFFFD';
             }
-            if (chars != null) name = new string(chars);
+            return chars != null ? new string(chars) : name;
+        }
+
+        internal static string DisplayName(string name, int pid)
+        {
+            if (String.IsNullOrWhiteSpace(name)) return "PID " + pid;
+            name = Clean(name);
             return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && name.Length > 4
                 ? name.Substring(0, name.Length - 4) : name;
         }
@@ -155,6 +162,8 @@ namespace Billy
                         ProcessRow row = new ProcessRow();
                         row.Pid = pid;
                         row.Name = c.Name;
+                        row.Started = c.Started;
+                        row.Parent = Marshal.ReadInt32(entry, ParentId);
                         row.MiB = Marshal.ReadInt64(entry, WorkingSet) / 1048576.0;
                         row.Cpu = row.ReadBps = row.WriteBps = double.NaN;
                         if (same && elapsed > 0)

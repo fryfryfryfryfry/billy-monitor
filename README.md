@@ -1,12 +1,12 @@
 # Billy's Monitor
 
-Billy's Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. Your readings stay on the device.
+Billy's Monitor shows CPU, graphics, memory, storage, network traffic and running processes on your own computer. Select a CPU peak to find the busiest process at that moment. On Windows you can also end a task, change its priority and choose what opens at sign in. Your readings stay on the device.
 
 ## Get the app
 
 [Download Billy's Monitor](https://200iqworks.com/billy-monitor/) or browse [all releases](https://github.com/fryfryfryfryfry/billy-monitor/releases). Earlier previews still show the original name. Check the platform, version and signing information before downloading. Keep SmartScreen and Gatekeeper enabled.
 
-This branch contains the Windows 2.2.2 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
+This branch contains the Windows 2.3.0 and Apple silicon 2.2.0 source candidates. The public installers have separate release records. Windows follows the active display while motion is enabled. The Mac app saves display choices and supports keyboard scrolling. Neither candidate requires a payment or an account.
 
 ## Support Billy's Monitor
 
@@ -26,11 +26,16 @@ In a direct build, use **Settings** or **F1** on Windows, or **Help** on Mac, th
   <img alt="Billy's Monitor with separate CPU and GPU charts, memory, disk and network readings, and a sortable process table." src="docs/dark.png">
 </picture>
 
-*Windows 2.2.2 candidate with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/processes-light.png">
+  <img alt="The process table with one chosen row. The bar below it names the program and offers More, Close window and End task." src="docs/processes-dark.png">
+</picture>
+
+*Windows 2.3.0 candidate with sample readings and synthetic process names. See the [light view](docs/light.png) or [dark view](docs/dark.png).*
 
 ## Get started on Windows
 
-Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. You can also build it from the source below. Reopen the same file to bring back a minimized window. The standalone Windows executable is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
+Use Windows x64 with .NET Framework 4.8. Save the portable executable to a folder you control and open `BillyMonitor.exe`. Run as a normal user. Windows asks for permission if a single task needs more. You can also build it from the source below. Reopen the same file to bring back a minimized window. The standalone Windows executable is unsigned. If Windows blocks the file, keep your protections on and inspect the source before deciding whether to build it yourself.
 
 No account, network service, installer, scheduled task or additional monitoring driver is required. The app reads local counters. CPU temperature and some GPU details depend on software you already have. A missing value is shown as a dash.
 
@@ -41,6 +46,20 @@ No account, network service, installer, scheduled task or additional monitoring 
 * Select **Pin on top** or press `P`. The button reads **Pinned** while the window stays above ordinary windows. Repeat to unpin. The same command is in the `Alt+Space` menu. Pinning to the Windows taskbar is a separate command in the taskbar's context menu.
 * Turn on **Remember position** to reopen the app in the same place. If that display is still waking up, the app opens on an available display and checks for the saved position for 90 seconds. It checks again when Windows reports a display change. Moving or resizing the window yourself takes priority.
 * On the Mac, use the system title bar and window controls, then choose **Keep on top** in the toolbar or Controls menu. See [Mac controls and measurements](macOS/README.md).
+
+## End a task
+
+1. Open **Processes** and choose a row. The bar below the table shows what the program is and where it lives. Turn on **Apps** to see only programs with an open window.
+2. Choose **Close window** to ask the app to close, the same as its own close button. It can still ask you to save.
+3. Choose **End task** or press `Delete` to stop it at once. Billy's Monitor names the process and asks first, because anything not saved is lost.
+
+Right click a row, or choose **More**, to end everything a process started, set its priority, open its folder, copy its details or run a new task. A program that has stopped answering Windows is marked **Not responding**.
+
+Billy's Monitor checks the start time as well as the process ID, so it never ends a later process that was given the same number. It leaves alone the processes Windows marks as critical and those it cannot open, such as services that belong to Windows. If a process needs an administrator, Windows asks you and then uses its own `taskkill` tool. Billy's Monitor does not run as administrator to do this. The controls are off while names are masked.
+
+## Choose what opens at sign in
+
+**Startup** lists programs from your account's Run key and Startup folder, and from the ones shared by everyone on the PC. Turn your own on or off. This sets the same mark Task Manager uses and removes nothing. Shared entries show their state only. Store apps and scheduled tasks are not listed. **Windows startup settings** opens the page in Windows for the rest.
 
 ## Follow a process
 
@@ -60,9 +79,11 @@ Open the sliders in the top right or press `Ctrl+,`. Choose System, Light or Dar
 
 | Key | Action |
 | --- | --- |
-| `1` through `4` | Overview, CPU cores, Processes, Timeline |
+| `1` through `5` | Overview, CPU cores, Processes, Timeline, Startup |
+| `Up`, `Down` and `Delete` | Choose a process in Processes, then end it |
+| `Shift+F10` | More actions for the chosen process |
 | `M` and `P` | Switch between full and compact windows, or keep the window on top |
-| `Space` | Pause or resume readings |
+| `Space` | Pause or resume readings, or press the control that has focus |
 | `H` | Cycle through 1, 5 and 15 minutes |
 | `Ctrl+F` | Search by process name or ID when names are visible |
 | `V` | Hide process names, IDs and network adapter labels before sharing your screen |
@@ -77,7 +98,7 @@ Each curve passes through the measured points, rounds off at peaks and valleys a
 
 History stays in memory. The app saves display choices in `%LOCALAPPDATA%\Billy Monitor\preferences.ini`. Masking affects what you see. It does not prevent the local process reader from obtaining names. Hardware models and measurements remain visible. Close text snapshots before sharing.
 
-The app creates no startup entries and has no automatic updater. To open it at sign in, add a shortcut to the executable in your Windows Startup folder. See the [Windows privacy notice](PRIVACY.md) for details.
+The app adds no startup entries of its own and has no automatic updater. To open it at sign in, add a shortcut to the executable in your Windows Startup folder. See the [Windows privacy notice](PRIVACY.md) for details.
 
 * To uninstall an MSI installation, quit the app. In **Settings** open **Apps**, find **Billy's Monitor** and choose **Uninstall**. The 2.2.0 preview uses the previous name **Billy Monitor** in the Start menu and in Apps.
 * To remove a portable copy, quit the app and delete its folder and any shortcuts you added. Delete the preferences file only if you want to clear your choices.

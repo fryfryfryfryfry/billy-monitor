@@ -1,4 +1,4 @@
-name: Verify Billy's Monitor 2.2.2 Windows preview 1 downloads
+name: Verify Billy's Monitor 2.3.0 Windows preview 1 downloads
 
 on:
   workflow_dispatch:
@@ -28,14 +28,14 @@ jobs:
           from http.client import HTTPSConnection
           from urllib.parse import urlsplit
 
-          base = "/fryfryfryfryfry/billy-monitor/releases/download/v2.2.2-windows.1/"
+          base = "/fryfryfryfryfry/billy-monitor/releases/download/v2.3.0-windows.1/"
           files = (
-              ("BillyMonitor-2.2.2-x64.msi", 4681728,
-               "e0fa1c552bfedf2e2425b05f82f86cece37f72c62a2c031aae8c61d7d7ec41a7"),
-              ("BillyMonitor.exe", 4249088,
-               "060737c95891d75318d8d7976959228e6650b606f79663f7c0cd4ee0374ab65c"),
+              ("BillyMonitor-2.3.0-x64.msi", 4694016,
+               "484b403ac92d0e44d7afbf438d835a9444325b295b0d9c04ee396221d2fc3df9"),
+              ("BillyMonitor.exe", 4278272,
+               "89a3545cf8bb5392416a24929336fa133dd40808d68911c2156c7455d6c7aa2d"),
               ("SHA256SUMS.txt", 176,
-               "5656ec7386234aba8d7e9881922d81a45c3373f976f7051cec37ddba37d56cef"),
+               "2098d1e7606f5fb7520c47c7d3e862a14583058c6299b6c6880d82f3b73600ac"),
           )
 
           def fetch(name, size):
@@ -78,7 +78,7 @@ jobs:
           predicate-type: https://github.com/fryfryfryfryfry/billy-monitor/attestations/windows-release-verification/v1
           predicate: |
             {
-              "release": "https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.2.2-windows.1",
+              "release": "https://github.com/fryfryfryfryfry/billy-monitor/releases/tag/v2.3.0-windows.1",
               "verification": "Downloaded all three subjects from this release and checked each size and SHA256 against the values fixed in the workflow. SHA256SUMS.txt matched both binary digests and filenames.",
               "scope": "File verification only. This workflow did not build or sign the Windows binaries. This statement makes no claim of build provenance or Windows publisher trust."
             }

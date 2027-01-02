@@ -9,7 +9,8 @@ Run these checks on the candidate you intend to distribute. Keep development bui
 3. Check [Snap layouts](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu) with the maximize button and `Win+Z` on a supported Windows 11 desktop. Test a narrow zone. Confirm that buttons remain reachable as the monitor changes layout.
 4. Check the pin button, `P` and the window menu. Switch to another ordinary window. Confirm the monitor stays above it while pinned and returns to normal stacking when unpinned. Check the setting again after relaunch.
 5. Test System, Light, Dark, high contrast, keyboard navigation and a screen reader. Inspect a peak, a flat period and missing data. Confirm pause and reduced motion stop the sweep. Check privacy mode and the text snapshot.
-6. For public binaries, follow [Microsoft's signing guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). Check the timestamp and publisher on the final executable.
+6. Start a program you do not need. Choose it in Processes and check Cancel, **Close window**, **End task** and **End process tree**. Confirm that System, `csrss` and Billy's Monitor itself are refused. Turn one of your startup programs off and on, and compare the state with Task Manager.
+7. For public binaries, follow [Microsoft's signing guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options). Check the timestamp and publisher on the final executable.
 
 ## Apple silicon
 

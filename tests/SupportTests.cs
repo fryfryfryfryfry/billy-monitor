@@ -48,7 +48,7 @@ internal static class SupportTests
         using(var b = new Bitmap(1527,1108))
         using(var g = Graphics.FromImage(b))
         {
-            foreach (int theme in new[] {0,1,2}) foreach (int page in new[] {0,1,2,3,4})
+            foreach (int theme in new[] {0,1,2}) foreach (int page in new[] {0,1,2,3,4,5})
             {
                 board.GoTo(page);
                 board.Palette(theme == 1,theme == 2);

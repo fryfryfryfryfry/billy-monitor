@@ -70,7 +70,7 @@ internal static class ViewTests {
             Threads=Enumerable.Range(0,d.data.logical.Length).Select(k=>Noise(rand,i+5*k,16+k%6*7)).ToArray()};
         if(i==47)sample.sys.Cpu=96;
         sample.gpu=new GpuSample{Name="Graphics adapter",Load=Noise(rand,i+17,51),Temperature=54,UsedMiB=4928,TotalMiB=12288,Power=124,PowerLimit=275,ClockMHz=2250,MemClockMHz=9300,Fan=39,Encoder=4,Decoder=18};
-        sample.procs=new ProcessSample{Rows=tasks.Select((t,j)=>new ProcessRow{Name=t,Pid=4402+j*31,Cpu=(i==47&&j==1?65:15.0/(1+j)+rand.NextDouble()),MiB=2103.0/(j+1),ReadBps=rand.Next(4212324),WriteBps=rand.Next(500000)}).ToArray(),
+        sample.procs=new ProcessSample{Rows=tasks.Select((t,j)=>new ProcessRow{Name=t,Pid=4402+j*31,Started=900+j,Window=j<8,Hung=j==6,Gpu=Math.Round(18.0/(1+j*1.7),1),Cpu=(i==47&&j==1?65:15.0/(1+j)+rand.NextDouble()),MiB=2103.0/(j+1),ReadBps=rand.Next(4212324),WriteBps=rand.Next(500000)}).ToArray(),
             Count=tasks.Length,ThreadCount=366,HandleCount=14532};
         d.Accept(sample);
     }
@@ -80,7 +80,7 @@ internal static class ViewTests {
             if(args.Contains("icon")){using(var s=File.Create("Billy.ico"))d.SaveIcon(s);return 0;}
             Emblem(d);
             capture=args.Contains("capture");d.processor="Desktop processor";
-            for(int i=0;i<5;i++){d.GoTo(i);Draw(d,960,690);}
+            for(int i=0;i<6;i++){d.GoTo(i);Draw(d,960,690);}
             var r=new Random(42);
             for(int i=0;i<=60;i++)Sample(d,i,r);
             Check(d.span==60&&d.Peak()==13&&d.data.Leader(13).Name==tasks[1],"Peak linked to original sample");
@@ -89,9 +89,12 @@ internal static class ViewTests {
                 d.Palette(theme==1,false);
                 string prefix=theme==1?"light":"dark";
                 Check(d.light==(theme==1),"System palette");
-                for(int i=0;i<5;i++){
+                for(int i=0;i<6;i++){
                     d.GoTo(i);
                     if(i==3)d.selected=d.Peak();
+                    if(i==2)d.Choose(d.data.now.procs.Rows[2]);
+                    if(i==2){d.description="Web browser  ·  Example Company";d.location="C:\\Program Files\\Browser\\browser.exe";}
+                    if(i==5)d.startup=tasks.Select((t,j)=>new StartupEntry{Name=t,Program="C:\\Program Files\\"+t+"\\app.exe",Enabled=j%3!=1,Everyone=j%4==3}).ToList();
                     Draw(d,1527,1108,prefix+i);Draw(d,960,690,prefix+i+"small");Draw(d,1920,1080,prefix+i+"wide");
                 }
                 d.compact=true;Draw(d,490,324,prefix+"mini");Draw(d,392,260,prefix+"compact");Draw(d,314,240,prefix+"narrow");d.compact=false;

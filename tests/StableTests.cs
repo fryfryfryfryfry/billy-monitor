@@ -44,7 +44,7 @@ static class StableTests {
         using(var d=new Dashboard())using(var image=new Bitmap(compact?490:1400,compact?324:1030))
         using(var g=Graphics.FromImage(image)){
             d.prefs.Theme=theme;d.Palette(false,false);d.compact=compact;
-            foreach(int page in new[]{0,1,2,3}){
+            foreach(int page in new[]{0,1,2,3}){if(page==2&&!compact)d.Choose(d.data.now.procs.Rows[4]);
                 d.GoTo(page);
                 for(int n=0;n<4;n++){
                     d.Accept(Sample(n+page*4));

@@ -13,9 +13,9 @@ using System.IO;
 [assembly:AssemblyProduct("Billy's Monitor")]
 [assembly:AssemblyDescription("Local resource monitor for Windows")]
 [assembly:AssemblyCompany("200 IQ, LLC")]
-[assembly:AssemblyVersion("2.2.2.0")]
-[assembly:AssemblyFileVersion("2.2.2.0")]
-[assembly:AssemblyInformationalVersion("2.2.2")]
+[assembly:AssemblyVersion("2.3.0.0")]
+[assembly:AssemblyFileVersion("2.3.0.0")]
+[assembly:AssemblyInformationalVersion("2.3.0")]
 
 namespace Billy
 {
@@ -36,7 +36,7 @@ namespace Billy
         string display = "";
         bool terminal, frameInvalidated;
         Thread worker;
-        volatile bool closing, paused, includeGpu;
+        volatile bool closing, paused, includeGpu, table;
         volatile int revision, interval;
         readonly PendingSamples pending = new PendingSamples();
         EventWaitHandle restore;
@@ -89,6 +89,7 @@ namespace Billy
         }
         void SyncFrames(bool reset)
         {
+            table = WindowState != FormWindowState.Minimized && !ui.compact && (ui.page == 0 || ui.page == 2);
             if (frames == null || closing)
                 return;
             bool active = AnimationActive();
@@ -217,7 +218,7 @@ namespace Billy
                         long due = 0;
                         while (!closing && !paused && epoch == revision)
                         {
-                            var sample = source.Next(includeGpu);
+                            var sample = source.Next(includeGpu, table);
                             if (closing)
                                 return;
                             if (pending.Push(epoch, sample))
@@ -302,6 +303,8 @@ namespace Billy
             if (worker == null || worker.Join(600))
                 wake.Dispose();
             tip.Dispose();
+            if (taskMenu != null)
+                taskMenu.Dispose();
             ui.Dispose();
             base.OnFormClosed(e);
         }
@@ -370,7 +373,10 @@ namespace Billy
             {
                 if (!primary)
                 {
-                    signal.Set();
+                    if (signal != null)
+                        signal.Set();
+                    else
+                        MessageBox.Show(ProductTitle + " is already open as administrator. Close that window first.", ProductTitle);
                     return;
                 }
                 using (var window = new MonitorForm())

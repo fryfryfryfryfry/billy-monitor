@@ -160,11 +160,16 @@ namespace Billy
                 if (page == 1)
                     Cores();
                 if (page == 2)
-                    Processes(margin, head + 18, W - margin * 2, H - head - 71, true);
+                    {
+                    Processes(margin, head + 18, W - margin * 2, H - head - 167, true);
+                    TaskPanel(margin, H - 137, W - margin * 2, 84);
+                }
                 if (page == 3)
                     Timeline();
                 if (page == 4)
                     Settings();
+                if (page == StartupPage)
+                    Startup();
                 Footer();
             }
             if (focus != "" && buttons.ContainsKey(focus))
@@ -261,14 +266,16 @@ namespace Billy
             Text(MonitorForm.ProductTitle, 84, 36, 25, white, 1);
             Line(271, 24, 271, 53, line, 1.6f);
             float start = 349 + (W - 1400) * .45f;
-            for (int i = 0; i < 4; i++)
+            for (int n = 0; n < 5; n++)
             {
-                float x = start + i * 134;
-                Bind("page" + i, x - 66, 10, 132, 62, Pages[i]);
-                Text(Pages[i], x, 38, 17.5f, page == i ? white : hover == "page" + i ? blue : dim, 1, 1);
+                int i = n == 4 ? StartupPage : n;
+                string title = n == 4 ? "Startup" : Pages[n];
+                float x = start + n * 120;
+                Bind("page" + i, x - 59, 10, 118, 62, title);
+                Text(title, x, 38, 17.5f, page == i ? white : hover == "page" + i ? blue : dim, 1, 1);
                 if (page == i)
                 {
-                    float w = Length(Pages[i], 17.5f, 1) + 14;
+                    float w = Length(title, 17.5f, 1) + 14;
                     Box(x - w / 2, head - 3, w, 3, 1.5f, blue);
                 }
             }

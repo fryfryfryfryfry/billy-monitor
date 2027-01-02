@@ -27,6 +27,11 @@ namespace Billy
                 return;
             ui.editing = key == "search";
             bool persist = false;
+            if (TaskCommand(key))
+            {
+                tip.SetToolTip(this, null);
+                return;
+            }
             if (key == "compact")
                 Compact(!ui.compact);
             else if (key == "pin")
@@ -142,6 +147,7 @@ namespace Billy
                 else if (key.StartsWith("hide"))
                 {
                     prefs.HideNames = value == 1;
+                    Tell("");
                     ui.query = "";
                     ui.offset = 0;
                     ui.ReleaseCache();
@@ -215,16 +221,21 @@ namespace Billy
                     : k == "search"          ? Cursors.IBeam
                     : k.StartsWith("chart.") ? Cursors.Cross
                                              : Cursors.Hand;
-                tip.SetToolTip(this, k == "" || k.StartsWith("chart.") ? null : ui.labels[k]);
+                tip.SetToolTip(this, k == "" || k.StartsWith("chart.") || k.StartsWith("row") ? null : ui.labels[k]);
                 Redraw();
             }
             base.OnMouseMove(e);
         }
         protected override void OnMouseClick(MouseEventArgs e)
         {
+            string k = ui.Hit(e.X, e.Y);
+            if (e.Button == MouseButtons.Right && k.StartsWith("row"))
+            {
+                Trigger(k);
+                ShowTaskMenu(e.Location);
+            }
             if (e.Button != MouseButtons.Left)
                 return;
-            string k = ui.Hit(e.X, e.Y);
             ui.focus = "";
             ui.editing = k == "search";
             if (k == "search" && e.X / ui.scale > ui.buttons[k].Right - 35)
@@ -240,7 +251,7 @@ namespace Billy
         }
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            if (ui.page == 2 && !ui.compact)
+            if ((ui.page == 2 || ui.page == Dashboard.StartupPage) && !ui.compact)
             {
                 ui.Scroll(-3 * Math.Sign(e.Delta));
                 Redraw();
@@ -251,14 +262,16 @@ namespace Billy
         {
             if (key == Keys.Tab || key == (Keys.Shift | Keys.Tab))
             {
-                if (ui.keys.Count > 0)
+                // The arrow keys move through process rows, so Tab goes past them.
+                var stops = ui.keys.Where(k => !k.StartsWith("row")).ToList();
+                if (stops.Count > 0)
                 {
-                    int n = ui.keys.Count, i = ui.keys.IndexOf(ui.focus);
+                    int n = stops.Count, i = stops.IndexOf(ui.focus);
                     int index = (i < 0 ? (key == Keys.Tab ? 0 : n - 1) : (n + i + (key == Keys.Tab ? 1 : -1)) % n);
                     ui.editing = false;
-                    ui.focus = ui.keys[index];
+                    ui.focus = stops[index];
                     Redraw();
-                    AccessibilityNotifyClients(AccessibleEvents.Focus, index);
+                    AccessibilityNotifyClients(AccessibleEvents.Focus, ui.keys.IndexOf(ui.focus));
                 }
                 return true;
             }
@@ -325,7 +338,7 @@ namespace Billy
             }
             if (key == Keys.Space)
             {
-                Trigger(ui.focus == "pin" || ui.focus == "support" ? ui.focus : "pause");
+                Trigger(ui.focus != "" && ui.buttons.ContainsKey(ui.focus) && !ui.focus.StartsWith("chart.") ? ui.focus : "pause");
                 return true;
             }
             if (key == Keys.H)
@@ -353,9 +366,9 @@ namespace Billy
                 Trigger("hide" + (prefs.HideNames ? 0 : 1));
                 return true;
             }
-            if (key >= Keys.D1 && key <= Keys.D4)
+            if (key >= Keys.D1 && key <= Keys.D5)
             {
-                Go(key - Keys.D1);
+                Go(key == Keys.D5 ? Dashboard.StartupPage : key - Keys.D1);
                 return true;
             }
             if (ui.page == 3 && (key == Keys.Left || key == Keys.Right))
@@ -373,10 +386,25 @@ namespace Billy
                 Trigger(key == Keys.PageDown ? "coresNext" : "coresPrev");
                 return true;
             }
-            if (ui.page == 2)
+            if (ui.page == 2 && !ui.compact && (key == Keys.Delete || key == Keys.Apps || key == (Keys.Shift | Keys.F10)))
+            {
+                if (key == Keys.Delete)
+                    EndTask(false);
+                else if (ui.buttons.ContainsKey("more"))
+                    Trigger("more");
+                return true;
+            }
+            if (ui.page == 2 || ui.page == Dashboard.StartupPage)
             {
                 if (key == Keys.PageDown || key == Keys.PageUp)
                     ui.Scroll(key == Keys.PageDown ? ui.shown : -ui.shown);
+                else if (ui.page == 2 && (key == Keys.Up || key == Keys.Down))
+                {
+                    ui.MoveChoice(key == Keys.Down ? 1 : -1);
+                    Redraw();
+                    Update();
+                    AccessibilityNotifyClients(AccessibleEvents.Selection, ui.keys.FindIndex(k => k.StartsWith("row") && ui.labels[k].EndsWith(", selected")));
+                }
                 else if (key == Keys.Up || key == Keys.Down)
                     ui.Scroll(key == Keys.Down ? 1 : -1);
                 else if (key == Keys.Home || key == Keys.End)
@@ -410,7 +438,7 @@ namespace Billy
                 using (var reader =
                            new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("LICENSE")))
                 {
-                    contents = "1 to 4     Overview, CPU cores, Processes, Timeline\r\n" +
+                    contents = "1 to 5     Overview, CPU cores, Processes, Timeline, Startup\r\n" +
                         "Space     Pause or resume sampling\r\nM     Compact window       P     Always on top\r\n" +
                         "Drag the title, app icon or empty header to move the window. Double click to maximize " +
                         "or restore. Alt+Space opens the window menu. Narrow windows switch to a compact " +
@@ -419,11 +447,14 @@ namespace Billy
                         "Ctrl+,     Settings       Ctrl+F     Find process       Esc     Back\r\n" +
                         "F2     Text snapshot       Tab and Enter     Select and activate\r\n" +
                         "Left and Right     Step in Timeline       End     Go live\r\n" +
-                        "Page Up and Page Down     More processes or CPU cores\r\n\r\n" +
+                        "Page Up and Page Down     More processes or CPU cores\r\n" +
+                        "Up and Down     Choose a process       Delete     End task       Shift+F10     More actions\r\n\r\n" +
+                        "End task stops a process at once, and anything not saved in it is lost. Close window asks the " +
+                        "app first. Windows protects the processes it needs, and you are asked before anything ends.\r\n\r\n" +
                         "New values fade in as the chart sweeps over one interval. Pause to see exact points. A " +
                         "dash means a reading is unavailable. Your setting determines which samples show High. " +
                         "The top process is one clue. Other processes can contribute.\r\n\r\n" +
-                        "Only display preferences are saved. CPU temperature needs an existing compatible HWiNFO " +
+                        "Only display preferences are saved. Startup switches are kept by Windows. CPU temperature needs an existing compatible HWiNFO " +
                         "feed. GPU telemetry depends on the driver. Windows I/O includes devices and " +
                         "files.\r\n\r\n" +
                         reader.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n");
@@ -540,6 +571,7 @@ namespace Billy
                 get {
                     return key == "search" ? AccessibleRole.Text
                         : key == "pin"     ? AccessibleRole.CheckButton
+                        : key.StartsWith("row") ? AccessibleRole.ListItem
                                            : AccessibleRole.PushButton;
                 }
             }

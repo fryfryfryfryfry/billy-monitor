@@ -9,16 +9,21 @@ namespace Billy
 {
     internal static class InstanceSignal
     {
-        internal static EventWaitHandle Open(out bool first)
+        internal static string Name()
         {
             string key = Application.ExecutablePath.ToUpperInvariant() +
                 (Preferences.SessionOnly ? "|transient" : "") + (Preferences.Preview ? "|preview" : "") +
                 (String.IsNullOrEmpty(Preferences.Home) ? "" : "|home|" + Preferences.Home.ToUpperInvariant());
             using (var hash = SHA256.Create())
             {
-                string id = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key)));
-                return new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\BillyMonitor." + id, out first);
+                return @"Local\BillyMonitor." + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key)));
             }
+        }
+        internal static EventWaitHandle Open(out bool first)
+        {
+            // A copy that someone started as administrator keeps its signal to itself.
+            try { return new EventWaitHandle(false, EventResetMode.AutoReset, Name(), out first); }
+            catch (UnauthorizedAccessException) { first = false; return null; }
         }
     }
     internal sealed class PendingSamples

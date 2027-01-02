@@ -39,7 +39,9 @@ namespace Billy
         readonly ProcessReader proc = new ProcessReader();
         readonly SystemReader sys = new SystemReader();
         readonly DriveInfo drive = new DriveInfo(Snapshot.drive);
-        public Snapshot Next(bool includeGpu = true)
+        WindowsEngines engines;
+        // Window states and graphics use per process are read only while a process table is showing.
+        public Snapshot Next(bool includeGpu = true, bool table = false)
         {
             Snapshot v = new Snapshot();
             try
@@ -67,6 +69,16 @@ namespace Billy
             try
             {
                 v.procs = proc.Read();
+                if (table)
+                    AppWindows.Mark(v.procs.Rows);
+                if (table && includeGpu)
+                    Attribute(v);
+                else if (engines != null)
+                {
+                    // Start over later instead of averaging across the time nobody was looking.
+                    engines.Dispose();
+                    engines = null;
+                }
             }
             catch (Exception)
             {
@@ -82,8 +94,23 @@ namespace Billy
             v.time = DateTime.Now;
             return v;
         }
+        void Attribute(Snapshot v)
+        {
+            if (v.gpu.Shares == null && !v.gpu.EngineOnly)
+            {
+                engines = engines ?? new WindowsEngines();
+                engines.Read();
+                v.gpu.Shares = engines.Shares;
+            }
+            double share;
+            if (v.gpu.Shares != null)
+                foreach (var row in v.procs.Rows)
+                    row.Gpu = v.gpu.Shares.TryGetValue(row.Pid, out share) ? share : 0;
+        }
         public void Dispose()
         {
+            if (engines != null)
+                engines.Dispose();
             sys.Dispose();
             gpu.Dispose();
             proc.Dispose();
@@ -206,7 +233,7 @@ namespace Billy
                 for (int j = 0; j < v.sys.Threads.Length; j++)
                     v.sys.Threads[j] = double.NaN;
                 foreach (var row in v.procs.Rows)
-                    row.Cpu = row.ReadBps = row.WriteBps = double.NaN;
+                    row.Cpu = row.ReadBps = row.WriteBps = row.Gpu = double.NaN;
                 processes.Clear();
                 if (elapsed > 0 && elapsed <= 900)
                 {

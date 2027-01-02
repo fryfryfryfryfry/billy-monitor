@@ -60,7 +60,7 @@ namespace Billy
         {
             get
             {
-                return prefs.Smooth && allowMotion && !paused && inspect < 0 && (compact || page != 4) &&
+                return prefs.Smooth && allowMotion && !paused && inspect < 0 && (compact || page < 4) &&
                     data.cpu.Count >= 2 && !double.IsNaN(data.stamps[1]);
             }
         }

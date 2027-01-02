@@ -10,6 +10,8 @@ namespace Billy
     {
         public string Name = "No GPU readings";
         public bool EngineOnly;
+        // The busiest engine each process is using, by process ID. Null until Windows has two readings.
+        public Dictionary<int, double> Shares;
         public double Load = double.NaN, Temperature = double.NaN, Power = double.NaN,
             PowerLimit = double.NaN, UsedMiB = double.NaN, TotalMiB = double.NaN,
             FreeMiB = double.NaN, ReservedMiB = double.NaN,
@@ -206,6 +208,7 @@ namespace Billy
     {
         readonly PdhQuery counters = new PdhQuery();
         readonly IntPtr engines;
+        internal Dictionary<int, double> Shares;
 
         internal WindowsEngines()
         {
@@ -223,6 +226,16 @@ namespace Billy
             double previous;
             totals.TryGetValue(key, out previous);
             totals[key] = Math.Min(100, previous + busy);
+        }
+
+        internal static void Share(Dictionary<int, double> shares, string instance, double busy)
+        {
+            int end = instance.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase), pid;
+            if (!(busy >= 0 && busy <= 100) || end < 5 || !instance.StartsWith("pid_", StringComparison.OrdinalIgnoreCase) ||
+                !int.TryParse(instance.Substring(4, end - 4), out pid)) return;
+            double previous;
+            shares.TryGetValue(pid, out previous);
+            shares[pid] = Math.Max(previous, busy);
         }
 
         internal static GpuSample Summarize(Dictionary<string, double> totals)
@@ -243,9 +256,15 @@ namespace Billy
         internal GpuSample Read()
         {
             var totals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            Shares = null;
             if (counters.Collect())
-                PdhQuery.Visit(engines, delegate(string instance, double busy) { Accumulate(totals, instance, busy); });
-            return Summarize(totals);
+            {
+                Shares = new Dictionary<int, double>();
+                PdhQuery.Visit(engines, delegate(string instance, double busy) { Accumulate(totals, instance, busy); Share(Shares, instance, busy); });
+            }
+            var sample = Summarize(totals);
+            sample.Shares = Shares;
+            return sample;
         }
 
         public void Dispose() { counters.Dispose(); }

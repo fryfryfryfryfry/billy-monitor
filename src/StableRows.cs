@@ -34,7 +34,7 @@ namespace Billy
                 ResetRanks();
                 return sorted;
             }
-            string id = String.Join("/", full, order, descending, prefs.HideNames, query);
+            string id = String.Join("/", full, order, descending, prefs.HideNames, appsOnly, query);
             double age = (data.now.time - rankedAt).TotalSeconds;
             if (rankContext != id || age < 0 || age >= 10 || data.cpu.Count == 2)
             {
